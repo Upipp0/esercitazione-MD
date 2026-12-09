@@ -1,4 +1,4 @@
-"""Parte 1: architettura della sequenza di MJL e flusso di lavoro della modellazione.
+"""Extra (modellazione molecolare): sequenza di MJL e flusso di lavoro.
 
    python3 fig_mjl_schema.py <cartella_img>
 

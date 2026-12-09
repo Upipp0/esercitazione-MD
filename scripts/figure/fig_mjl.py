@@ -1,4 +1,4 @@
-"""Parte 1: la trappola del coperchio chiuso vs il modello aperto di MJL.
+"""Extra (modellazione molecolare): coperchio chiuso vs modello aperto di MJL.
 
    pymol -cq fig_mjl.py -- <SW02_closed.pdb> <SW03_open.pdb> <cartella_img>
 

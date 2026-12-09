@@ -2,19 +2,14 @@
 
 ### Esercitazione pratica su Bombina
 
-Questa guida è divisa in due parti complementari:
-
-1. **Parte 1 — Modellazione molecolare**: come costruire, rilassare e validare
-   la struttura tridimensionale di una proteina partendo dalla sola sequenza
-   amminoacidica (caso studio: **lipasi di *Mucor javanicus*, MJL**, esempio
-   indipendente dal sistema della Parte 2).
-2. **Parte 2 — Dinamica molecolare di un complesso proteina–ligando**:
-   esercitazione pratica completa su Bombina, dalla struttura cristallografica
-   alla traiettoria e all'analisi quantitativa.
+Questa guida comprende l'**esercitazione pratica di dinamica molecolare** su
+Bombina (pagine 00–08) e una **sezione extra di modellazione molecolare** (caso
+studio sulla lipasi di *Mucor javanicus*, MJL, indipendente dal sistema
+simulato nell'esercitazione).
 
 ![il sistema simulato](img/00-sistema.png)
 
-Il sistema della Parte 2 è il **lisozima T4 L99A/M102Q con 2-propilfenolo**
+Il sistema dell'esercitazione è il **lisozima T4 L99A/M102Q con 2-propilfenolo**
 ([PDB 3HTB](https://www.rcsb.org/structure/3HTB)): **33 382 atomi** totali
 (2 636 per proteina e ligando, il resto acqua e ioni). È abbastanza piccolo da
 completare l'intera esercitazione in un pomeriggio senza GPU, e pone una
@@ -29,13 +24,13 @@ domanda precisa a cui risponderai alla fine:
 
 ## Programma
 
-### Parte 1 — Modellazione molecolare (caso studio)
+### Extra — Modellazione molecolare (caso studio)
 
 | | |
 |---|---|
-| [Parte 1 – Modellazione molecolare (MJL)](guida/parte1-modellazione-molecolare.md) | dalla sequenza al modello 3D: dominio maturo, trappola del coperchio chiuso, omologia su stampo aperto, protonazione, rilassamento e controllo del *template bias* |
+| [Extra – Modellazione molecolare (MJL)](guida/extra-modellazione-molecolare.md) | dalla sequenza al modello 3D: dominio maturo, trappola del coperchio chiuso, omologia su stampo aperto, protonazione, rilassamento e controllo del *template bias* |
 
-### Parte 2 — Dinamica molecolare (4 ore)
+### Esercitazione di dinamica molecolare (4 ore)
 
 | | | |
 |---|---|---|
@@ -81,8 +76,8 @@ Se l'ultimo comando stampa `GROMACS version: 2026.2`, l'ambiente è pronto.
 
 | | |
 |---|---|
-| `guida/` | la Parte 1 sulla modellazione e le nove pagine della Parte 2 |
-| `input/` | struttura cristallografica `3HTB.pdb` e parametri del ligando già pronti |
+| `guida/` | le nove pagine dell'esercitazione (00–08) e la sezione extra sulla modellazione |
+| `input/` | struttura `3HTB.pdb`, parametri del ligando e sequenze FASTA di MJL (`mjl_precursor.fasta`, `mjl_mature.fasta`) |
 | `mdp/` | file di configurazione GROMACS commentati per ogni stadio |
 | `scripts/` | script per grafici, analisi e recupero rapido (`catch_up.sh`) |
 | `reference/` | traiettoria di riferimento da 5 ns già completata con la relativa analisi |

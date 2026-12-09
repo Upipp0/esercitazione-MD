@@ -309,7 +309,8 @@ traiettoria è già centrata; i risultati completi per il confronto si trovano i
 
 ---
 
-Hai completato l'intera esercitazione: dalla costruzione e validazione di un
-modello proteico (Parte 1) fino a preparazione, parametrizzazione del ligando,
-solvatazione, equilibratura, produzione e analisi quantitativa di un complesso
-proteina–ligando (Parte 2).
+Hai completato l'intera esercitazione: dalla preparazione della struttura e
+parametrizzazione del ligando fino a solvatazione, equilibratura, produzione e
+analisi quantitativa di un complesso proteina–ligando (oltre al caso studio di
+modellazione molecolare nella sezione
+[Extra](extra-modellazione-molecolare.md)).

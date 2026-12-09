@@ -1,4 +1,4 @@
-# Parte 1 — Modellazione molecolare di una proteina
+# Extra — Modellazione molecolare di una proteina
 
 Prima di poter simulare una proteina con la dinamica molecolare, serve una
 struttura tridimensionale affidabile. Non sempre esiste una struttura
@@ -6,17 +6,17 @@ sperimentale a raggi X o cryo-EM della proteina di interesse — e, anche quando
 esiste, può trovarsi nella conformazione sbagliata per la domanda biologica che
 vogliamo affrontare.
 
-Questa prima parte presenta un **caso studio completo di modellazione
+Questa sezione extra presenta un **caso studio completo di modellazione
 molecolare**, dalla sequenza amminoacidica grezza fino a un modello 3D
 rilassato e validato: la **lipasi di *Mucor javanicus* (MJL)**.
 
-> **Nota didattica.** MJL è un esempio indipendente dal sistema della Parte 2:
-> serve a mostrare il flusso di lavoro reale — e le trappole più comuni — con
-> cui si costruisce una struttura proteica da zero. Nell'esercitazione pratica
-> di dinamica molecolare (Parte 2, pagine 00–08) useremo invece una proteina
-> più piccola con struttura cristallografica già risolta (lisozima T4, PDB
-> `3HTB`), dimensionata per completare la simulazione in un pomeriggio senza
-> GPU.
+> **Nota didattica.** MJL è un esempio indipendente dal sistema dell'esercitazione
+> di dinamica molecolare: serve a mostrare il flusso di lavoro reale — e le
+> trappole più comuni — con cui si costruisce una struttura proteica da zero.
+> Nell'esercitazione pratica di dinamica molecolare (pagine 00–08) useremo
+> invece una proteina più piccola con struttura cristallografica già risolta
+> (lisozima T4, PDB `3HTB`), dimensionata per completare la simulazione in un
+> pomeriggio senza GPU.
 
 ![architettura della sequenza e flusso di lavoro](../img/m01-sequenza-flusso.png)
 
@@ -24,9 +24,9 @@ rilassato e validato: la **lipasi di *Mucor javanicus* (MJL)**.
 
 ## Passo 1 — Verifica della sequenza e ritaglio del dominio maturo
 
-Si parte verificando la sequenza completa del precursore di MJL (**395
-amminoacidi**, EC 3.1.1.3) rispetto alle banche dati di riferimento (monografia
-FAO/JECFA e lipasi fungine omologhe).
+La sequenza di partenza è disponibile nel repository in formato FASTA:
+- [`input/mjl_precursor.fasta`](../input/mjl_precursor.fasta) — precursore completo (**395 amminoacidi**, EC 3.1.1.3, monografia FAO/JECFA);
+- [`input/mjl_mature.fasta`](../input/mjl_mature.fasta) — catena catalitica matura già ritagliata (**268 amminoacidi**, residui 128–395 del precursore).
 
 **Perché questo controllo è essenziale.** Le sequenze depositate in banca dati
 riportano spesso il precursore completo, che include un **peptide segnale** e
@@ -39,9 +39,23 @@ residui disordinata che:
   necessario;
 - può ripiegarsi in modo artefatto sull'ingresso del sito attivo.
 
-**Risultato.** Si ritaglia la sequenza alla sola **catena catalitica matura di
-268 amminoacidi** (residui 128–395 del precursore → numerazione matura
-**1–268**), che contiene tutti gli elementi funzionali:
+Puoi verificare la lunghezza e ritagliare la sequenza matura direttamente da
+terminale:
+
+```bash
+grep -v '^>' ../input/mjl_precursor.fasta | tr -d '\n' | wc -c   # 395 aa
+
+# ritaglio ai residui 128-395 (catena matura, 268 aa)
+{
+  echo ">MJL_mature (128-395)"
+  grep -v '^>' ../input/mjl_precursor.fasta | tr -d '\n' | cut -c128-395 | fold -w 60
+} > mjl_mature.fasta
+```
+
+**Risultato.** Si ottiene la sola **catena catalitica matura di 268
+amminoacidi** (numerazione matura **1–268**), identica a
+[`input/mjl_mature.fasta`](../input/mjl_mature.fasta), che contiene tutti gli
+elementi funzionali:
 
 | elemento strutturale | residui (maturo) | residui (precursore) |
 |---|---|---|
@@ -231,4 +245,4 @@ può alimentare l'intera filiera computazionale:
 
 ---
 
-Avanti — Parte 2 (esercitazione pratica di dinamica molecolare): [00 — Prima di iniziare](00-prima-di-iniziare.md)
+Avanti — Esercitazione pratica di dinamica molecolare: [00 — Prima di iniziare](00-prima-di-iniziare.md)

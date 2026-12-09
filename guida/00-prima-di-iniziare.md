@@ -2,11 +2,10 @@
 
 **Tempo: 20 minuti.**
 
-> Questa pagina apre la **Parte 2** (esercitazione pratica di dinamica
-> molecolare sul complesso lisozima T4 + 2-propilfenolo). Se non l'hai ancora
-> letta, trovi nella [Parte 1 — Modellazione molecolare](parte1-modellazione-molecolare.md)
-> il percorso completo per costruire e validare un modello 3D a partire dalla
-> sequenza.
+> Questa pagina apre l'esercitazione pratica di dinamica molecolare sul
+> complesso lisozima T4 + 2-propilfenolo. Se vuoi prima vedere come costruire e
+> validare un modello 3D a partire dalla sola sequenza, consulta la sezione
+> [Extra — Modellazione molecolare](extra-modellazione-molecolare.md).
 
 ---
 
@@ -131,4 +130,4 @@ inaffidabili dipendono da errori commessi nella fase 1.
 
 ---
 
-Indietro: [Parte 1 — Modellazione molecolare](parte1-modellazione-molecolare.md) · Avanti: [01 — La struttura di partenza](01-la-struttura-di-partenza.md)
+Extra: [Modellazione molecolare](extra-modellazione-molecolare.md) · Avanti: [01 — La struttura di partenza](01-la-struttura-di-partenza.md)
