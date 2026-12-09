@@ -1,73 +1,59 @@
 # 03 — Inserire il ligando
 
-**Tempo: 30 minuti. È la pagina più difficile, ed è la più utile.**
+**Tempo: 30 minuti.** È il passaggio più delicato e quello più utile nella
+pratica quotidiana.
 
 ---
 
-## Il problema
+## Perché il ligando richiede una procedura a parte
 
-`pdb2gmx` ha costruito la topologia della proteina con un solo comando, perché
-amber99sb-ildn contiene una descrizione completa di tutti e venti gli
-amminoacidi. Chiedigli di fare lo stesso per il 2-propilfenolo e ti dirà che
-non ha mai sentito parlare di un residuo chiamato `JZ4`.
-
-Il ligando non ha niente di speciale. Gli serve esattamente ciò che serviva
-alla proteina — tipi atomici, cariche, legami, angoli, diedri — ma **nessuno li
-ha mai scritti**, perché le piccole molecole possibili sono cento milioni e gli
-amminoacidi venti.
-
-E non è solo questione di parametri: nel file cristallografico il ligando non è
-nemmeno completo.
+`pdb2gmx` ha generato la topologia della proteina in un solo comando perché
+`amber99sb-ildn` conosce già i venti amminoacidi standard. Con il 2-propilfenolo
+(`JZ4`), invece, si fermerebbe subito: nessuna libreria proteica può contenere
+parametri precalcolati per tutte le milioni di piccole molecole organiche
+possibili. Inoltre, nel cristallo mancano i dodici idrogeni del ligando.
 
 ![il ligando prima e dopo](../img/03-ligando.png)
 
-Quindi il lavoro si divide in due:
+Il lavoro si articola quindi in due parti:
 
-1. **Procurarsi i parametri del ligando.** Fatto per te; spiegato qui sotto,
-   così sai di che cosa ti stai fidando.
-2. **Inserirli correttamente nella topologia.** Questo lo farai a mano, ed è
-   dove quasi tutti commettono il primo errore.
+1. **Generare i parametri del ligando** (già preparati in `input/`, ma spiegati
+   qui sotto perché tu sappia come ottenerli in autonomia).
+2. **Integrarli manualmente in topologia e coordinate**, dove si concentra la
+   maggior parte degli errori.
 
 ---
 
-## 1. Da dove vengono i parametri del ligando
+## 1. Da dove arrivano i parametri del ligando
 
-I file sono in `input/`. Sono stati prodotti così (**non devi eseguire questi
-comandi** — sono qui perché la provenienza non sia un mistero):
+I file in `input/` sono stati prodotti con questi due comandi (**non devi
+eseguirli**, sono riportati per trasparenza):
 
 ```bash
-# aggiungi gli idrogeni che la struttura cristallografica non ha
+# aggiunge i 12 idrogeni mancanti dalla struttura cristallografica
 obabel -ipdb jz4_crystal.pdb -omol2 -O jz4_h.mol2 -h
 
 # assegna i tipi atomici GAFF2 e le cariche parziali AM1-BCC
 acpype -i jz4_h.mol2 -b JZ4 -n 0 -a gaff2 -c bcc
 ```
 
-Nel secondo comando si nascondono due decisioni.
+Due scelte chiave:
 
-**GAFF2** — il *General AMBER Force Field* — è la controparte di
-amber99sb-ildn per le piccole molecole. Copre la chimica organica per *tipo
-atomico*: `ca` è un carbonio aromatico, `c3` un carbonio sp³, `oh` un ossigeno
-ossidrilico. I suoi parametri sono stati costruiti perché le molecole fatte con
-questi tipi siano compatibili con le proteine AMBER. Usare un campo di forze
-generale per il ligando e uno specializzato per la proteina è la pratica
-normale, e funziona proprio perché i due sono stati progettati per essere
-mescolati.
+- **GAFF2 (*General AMBER Force Field*):** campo di forze generale per piccole
+  molecole organiche, basato sui tipi atomici (`ca` carbonio aromatico, `c3`
+  carbonio sp³, `oh` ossigeno ossidrilico). È progettato appositamente per
+  essere compatibile con i campi di forze proteici AMBER.
+- **AM1-BCC:** metodo semiempirico rapido per calcolare le cariche parziali,
+  corrette per riprodurre cariche quantistiche di livello superiore in pochi
+  secondi.
 
-**AM1-BCC** è il modo in cui sono state ottenute le cariche parziali: un
-calcolo quantistico semi-empirico veloce (AM1) sulla molecola, seguito da
-correzioni di carica di legame calibrate per riprodurre le cariche che si
-otterrebbero da un calcolo molto più costoso. Per una molecola di queste
-dimensioni richiede circa un secondo.
+> **L'anello debole delle simulazioni proteina–ligando.** I campi di forze per
+> le proteine sono stati raffinati per decenni; i parametri automatici di un
+> ligando vengono generati in pochi secondi su una molecola nuova. Se una
+> simulazione proteina–ligando mostra comportamenti anomali, controlla per
+> prima cosa la topologia e le cariche del ligando.
 
-> **Questo passo è l'anello debole di qualunque simulazione proteina–ligando.**
-> I parametri della proteina sono stati raffinati per venticinque anni da molti
-> gruppi. I parametri del ligando sono stati generati in un secondo da un
-> programma che questa molecola non l'aveva mai vista. Quando una simulazione
-> proteina–ligando dà un risultato che ti sorprende, sospetta prima di tutto
-> dei parametri del ligando.
-
-Guarda che cosa ne è uscito:
+Ispeziona il file generato:
 
 ```bash
 head -30 ../input/jz4.itp
@@ -88,107 +74,72 @@ head -30 ../input/jz4.itp
     22   ho     1   JZ4   H11   22     0.417000      1.00800 ; qtot 0.000
 ```
 
-La stessa struttura `[ moleculetype ]` / `[ atoms ]` / `[ bonds ]` che hai letto
-alla pagina 02. Ventidue atomi: i dieci pesanti più i dodici idrogeni aggiunti.
-Nota che le cariche sommano esattamente a zero, e che l'atomo 10 (l'ossigeno
-ossidrilico, −0,50) e l'atomo 22 (il suo idrogeno, +0,42) portano le cariche
-più grandi della molecola. **Quei due atomi sono il legame a idrogeno che
-cercherai alla pagina 08.**
-
-A differenza della sezione `[ bonds ]` della proteina, questa ha dei numeri
-dentro: acpype scrive i parametri esplicitamente invece di affidarsi alla
-ricerca per tipo. Vanno bene entrambi i modi.
+La struttura è identica a quella della pagina 02: 22 atomi (10 pesanti + 12
+idrogeni), carica netta nulla, e le cariche parziali più elevate localizzate
+sull'ossigeno ossidrilico (`OAB`, −0,50) e sul suo idrogeno (`H11`, +0,42):
+**proprio i due atomi del legame a idrogeno che analizzeremo alla pagina 08**.
 
 ---
 
-## 2. Inserirlo — tre cose devono essere d'accordo
+## 2. Integrare il ligando in tre punti coerenti
 
-Una topologia GROMACS si legge rigorosamente dall'alto in basso, ed è costruita
-sul presupposto che **tutto sia dichiarato prima di essere usato**. Il ligando
-va infilato in tre punti diversi, e tutti e tre devono essere coerenti:
+GROMACS legge `topol.top` rigorosamente dall'alto in basso e richiede che
+**ogni simbolo sia dichiarato prima di essere usato**. Dobbiamo aggiornare tre
+punti:
 
-| | dove | che cosa succede se sbagli |
+| punto | file e posizione | errore se sbagliato |
 |---|---|---|
-| **a. tipi atomici** | `topol.top`, subito dopo l'include del campo di forze | `grompp` si ferma: "Atomtype c3 not found" |
-| **b. la molecola** | `topol.top`, dopo il blocco della proteina | la molecola non esiste |
-| **c. le coordinate** | `complex.gro` | `grompp` si ferma: numero di atomi non corrispondente — o, peggio, non si ferma |
+| **a. tipi atomici** | `topol.top`, subito dopo `forcefield.itp` | `grompp` si blocca: `Atomtype c3 not found` |
+| **b. molecola e inventario** | `topol.top`, dopo la proteina e in `[ molecules ]` | `No such moleculetype JZ4` |
+| **c. coordinate** | `complex.gro` | numero di atomi discordante (o associazione errata di parametri) |
 
-### a. I tipi atomici vengono prima — e perché stanno in un file a parte
+### a. I tipi atomici prima di ogni `[ moleculetype ]`
 
-acpype ha scritto la molecola e i suoi tipi atomici in un unico file. Non può
-funzionare, per una regola che GROMACS applica in modo assoluto:
+Regola assoluta di GROMACS:
 
-> **Ogni blocco `[ atomtypes ]` deve comparire prima del primo
-> `[ moleculetype ]` nella topologia assemblata.**
+> **Tutti i blocchi `[ atomtypes ]` devono comparire prima del primo
+> `[ moleculetype ]` della topologia assemblata.**
 
-Il `[ moleculetype ]` della proteina è alla riga 23 di `topol.top`. Se i tipi
-atomici del ligando arrivano insieme al ligando, alla riga 24 000, sono
-largamente in ritardo.
-
-Per questo il file è stato diviso in due: `input/jz4_atomtypes.itp` contiene il
-blocco `[ atomtypes ]`, `input/jz4.itp` tutto il resto. Copiali entrambi:
+Per questo l'output di `acpype` è stato separato in due file:
+`jz4_atomtypes.itp` (solo `[ atomtypes ]`) e `jz4.itp` (definizione della
+molecola). Copiali nella tua cartella `run/`:
 
 ```bash
 cp ../input/jz4_atomtypes.itp ../input/jz4.itp ../input/posre_jz4.itp .
 ```
 
-Adesso modifica `topol.top`. Trova queste due righe vicino all'inizio:
+Apri `topol.top`, individua all'inizio:
 
 ```
 ; Include forcefield parameters
 #include "amber99sb-ildn.ff/forcefield.itp"
 ```
 
-e aggiungi **subito dopo**:
+e aggiungi **subito sotto**:
 
 ```
 ; Tipi atomici del ligando -- devono precedere ogni [ moleculetype ]
 #include "jz4_atomtypes.itp"
 ```
 
-Apri il file che hai appena incluso e leggi il commento in cima. Spiega una
-trappola che vale la pena conoscere:
+> **Attenzione al numero atomico (`at.num`).** `acpype` omette spesso la terza
+> colonna (`at.num`) in `[ atomtypes ]`. La dinamica gira lo stesso (usa massa
+> e parametri di Lennard-Jones), ma programmi di analisi come `gmx hbond` non
+> riconoscono gli elementi e riportano `0 acceptors and 0 donors` per un gruppo
+> `–OH`! Nel file `jz4_atomtypes.itp` fornito la colonna è già stata integrata
+> (`C=6`, `N=7`, `O=8`, `H=1`, `P=15`, `S=16`): ricordati di farlo sempre
+> quando generi topologie con `acpype`.
 
-```
-[ atomtypes ]
-;name  bond_type  at.num    mass     charge  ptype   sigma         epsilon
- c3      c3          6    12.01000  0.00000   A     3.39771e-01   4.51035e-01
- ca      ca          6    12.01000  0.00000   A     3.31521e-01   4.13379e-01
- oh      oh          8    16.00000  0.00000   A     3.24287e-01   3.89112e-01
- hc      hc          1     1.00800  0.00000   A     2.60018e-01   8.70272e-02
- ha      ha          1     1.00800  0.00000   A     2.62548e-01   6.73624e-02
- ho      ho          1     5.37925e-02 ...
-```
+### b. La molecola del ligando e i suoi vincoli posizionali
 
-La terza colonna, `at.num`, è il numero atomico, e **acpype non la scrive**.
-Alla dinamica non importa: l'integratore usa la massa e i parametri di
-Lennard-Jones, entrambi presenti. Ma significa che gli atomi del ligando non
-hanno nessun elemento associato, e un programma di analisi che ragiona in
-termini chimici non può funzionare.
-
-In concreto: `gmx hbond` cerca donatori e accettori guardando azoto e ossigeno.
-Senza `at.num` riporta
-
-```
-Selection 'resname JZ4' has 0 acceptors and 0 donors.
-```
-
-per una molecola che ha un gruppo ossidrilico — e poi ti dice che non ci sono
-legami a idrogeno, cosa che potresti anche credere. Nel file che ti è stato
-dato la colonna è stata aggiunta a mano. Se un giorno ti generi da solo i
-parametri di un ligando, aggiungila: carbonio 6, azoto 7, ossigeno 8, idrogeno
-1, zolfo 16, fosforo 15.
-
-### b. La molecola, dopo la proteina
-
-Più in basso in `topol.top`, trova:
+In basso in `topol.top`, trova:
 
 ```
 ; Include water topology
 #include "amber99sb-ildn.ff/tip3p.itp"
 ```
 
-e inserisci **prima**:
+e inserisci **immediatamente prima**:
 
 ```
 ; Il ligando
@@ -199,12 +150,10 @@ e inserisci **prima**:
 #endif
 ```
 
-Il blocco `#ifdef` è inerte finché qualcosa non definisce `POSRES_LIG`. La
-pagina 06 lo farà, da un file `.mdp`. `posre_jz4.itp` fissa i dieci atomi
-pesanti del ligando, allo stesso modo in cui `posre.itp` fissa quelli della
-proteina.
+Il blocco `#ifdef` resta inattivo finché non viene definito `-DPOSRES_LIG` nel
+file `.mdp` (pagina 06), vincolando i dieci atomi pesanti del ligando.
 
-Poi trova `[ molecules ]` in fondo e aggiungi il ligando all'inventario:
+Infine, aggiorna `[ molecules ]` in fondo a `topol.top`:
 
 ```
 [ molecules ]
@@ -213,15 +162,12 @@ Protein_chain_A     1
 JZ4                 1
 ```
 
-> **L'ordine delle righe in `[ molecules ]` è l'ordine degli atomi nel file di
-> coordinate.** Prima la proteina, poi il ligando — quindi le coordinate del
-> ligando devono venire dopo quelle della proteina, che è quello che faremo
-> adesso. Inverti l'uno senza invertire l'altro e GROMACS costruirà
-> allegramente una topologia in cui i parametri della proteina si applicano
-> agli atomi del ligando. Nessuno ti avviserà; la simulazione semplicemente
-> esploderà — o, peggio, non esploderà.
+> **L'ordine in `[ molecules ]` deve rispecchiare esattamente l'ordine degli
+> atomi nel `.gro`.** Prima la proteina, poi il ligando: invertire l'uno senza
+> l'altro porta GROMACS ad applicare i parametri della proteina agli atomi del
+> ligando.
 
-Controlla il lavoro:
+Controlla la struttura finale degli `#include`:
 
 ```bash
 grep -n '#include\|^\[ molecule' topol.top
@@ -229,48 +175,37 @@ grep -n '#include\|^\[ molecule' topol.top
 
 ```
 21:#include "amber99sb-ildn.ff/forcefield.itp"
-24:#include "jz4_atomtypes.itp"             <- i tipi atomici...
-26:[ moleculetype ]                         <- ...due righe prima della proteina
+24:#include "jz4_atomtypes.itp"             <- prima del primo [ moleculetype ]
+26:[ moleculetype ]                         <- proteina
 24833:#include "posre.itp"
-24837:#include "jz4.itp"                    <- il ligando, dopo la proteina
+24837:#include "jz4.itp"                    <- ligando, dopo la proteina
 24840:#include "posre_jz4.itp"
 24844:#include "amber99sb-ildn.ff/tip3p.itp"
 24854:#include "amber99sb-ildn.ff/ions.itp"
 24860:[ molecules ]
 ```
 
-La riga 24 prima della riga 26 è tutto il punto del passo (a). Se il tuo
-include di `jz4_atomtypes.itp` sta da qualche parte sotto la riga 26, è troppo
-tardi.
+### c. Unire le coordinate in `complex.gro`
 
-### c. Le coordinate
-
-Adesso la topologia dice che ci sono 2636 atomi — 2614 di proteina, 22 di
-ligando, in quest'ordine. `protein_processed.gro` ne ha 2614. Costruisci il
-file corrispondente.
-
-Questa è la modifica a mano di un `.gro` di cui ti avvertiva la pagina 02. Sia
-il numero di atomi alla riga 2 sia la riga della scatola alla fine devono
-sopravvivere:
+La topologia dichiara ora 2 636 atomi (2 614 di proteina + 22 di ligando).
+Uniamo le coordinate preservando la riga 2 (conteggio totale) e l'ultima riga
+(vettori della scatola):
 
 ```bash
 head -2 protein_processed.gro          > complex.gro   # titolo e conteggio
-sed -n '3,2616p' protein_processed.gro >> complex.gro   # i 2614 atomi di proteina
-grep 'JZ4' ../input/jz4.gro            >> complex.gro   # i 22 atomi del ligando
-tail -1 protein_processed.gro          >> complex.gro   # i vettori della scatola
-sed -i '2s/.*/ 2636/'                     complex.gro   # correggi il conteggio
+sed -n '3,2616p' protein_processed.gro >> complex.gro  # 2614 atomi proteina
+grep 'JZ4' ../input/jz4.gro            >> complex.gro  # 22 atomi ligando
+tail -1 protein_processed.gro          >> complex.gro  # vettori della scatola
+sed -i '2s/.*/ 2636/'                     complex.gro  # aggiorna il conteggio
 ```
 
-La riga 2616 è `2 + 2614`: due righe di intestazione, poi una riga per atomo.
-
-Verifica — e verifica davvero, perché è il passo che corrompe in silenzio tutto
-quello che viene dopo:
+Verifica con cura il risultato:
 
 ```bash
 sed -n '2p' complex.gro                      # 2636
-awk 'END{print NR-3}' complex.gro            # 2636  (totale meno 2 intestazioni e 1 scatola)
-sed -n '2615,2618p' complex.gro              # la giunzione proteina/ligando
-tail -1 complex.gro                          # ancora tre numeri di scatola
+awk 'END{print NR-3}' complex.gro            # 2636 (totale - 2 intestazioni - 1 scatola)
+sed -n '2615,2618p' complex.gro              # giunzione proteina / ligando
+tail -1 complex.gro                          # vettori della scatola
 ```
 
 ```
@@ -280,38 +215,33 @@ tail -1 complex.gro                          # ancora tre numeri di scatola
   164JZ4     C7 2616   2.155  -2.721  -0.411
 ```
 
-Il ligando è il residuo 164, con gli atomi numerati di seguito a quelli della
-proteina. Quei numeri sono per comodità tua — GROMACS legge un `.gro`
-nell'ordine delle righe — ma tenerli onesti è il modo in cui ti accorgerai di
-un errore.
-
-> **Da dove vengono gli idrogeni del ligando?** `input/jz4.gro` è l'output di
-> acpype: i dieci atomi pesanti cristallografici, nelle loro posizioni
-> cristallografiche, più dodici idrogeni costruiti da Open Babel. Gli atomi
-> pesanti non si sono mossi, quindi il ligando è ancora nel sito in cui è stato
-> trovato.
+Gli atomi pesanti di `input/jz4.gro` conservano le coordinate cristallografiche
+originali, quindi il ligando si trova esattamente nella cavità del cristallo.
+Mantenere numerazione e ordine coerenti aiuta a individuare subito eventuali
+errori.
 
 ---
 
-## Verifica che tutto regga
+## Verifica di coerenza con `grompp`
 
 ```bash
 gmx grompp -f ../mdp/ions.mdp -c complex.gro -p topol.top -o check.tpr -maxwarn 1
 ```
 
-`grompp` è il preprocessore di GROMACS: legge la topologia, le coordinate e un
-file di impostazioni, risolve ogni `#include`, cerca ogni parametro e scrive un
-unico file binario `.tpr` che contiene tutto il necessario per simulare. **È
-anche l'unica cosa che ti dirà se l'ultima mezz'ora è stata fatta bene.**
+`grompp` (il preprocessore di GROMACS) assembla topologia, coordinate e
+parametri `.mdp` in un file binario `.tpr`, controllando ogni riferimento. Se
+termina senza errori, l'intero assemblaggio è coerente.
 
-Se arriva in fondo, topologia e coordinate sono d'accordo. Errori frequenti:
+Errori frequenti:
 
 | messaggio | causa |
 |---|---|
-| `Atomtype c3 not found` | manca l'include di `jz4_atomtypes.itp`, o sta sotto il primo `[ moleculetype ]` |
-| `number of coordinates in coordinate file does not match topology` | la riga 2 di `complex.gro`, o un atomo saltato |
-| `No such moleculetype JZ4` | manca `#include "jz4.itp"`, o sta dopo `[ system ]` |
-| `Atom index n in position_restraints out of bounds` | `posre_jz4.itp` incluso dentro il blocco della proteina invece che in quello del ligando |
+| `Atomtype c3 not found` | `#include "jz4_atomtypes.itp"` mancante o posto dopo il primo `[ moleculetype ]` |
+| `number of coordinates ... does not match topology` | conteggio errato alla riga 2 di `complex.gro` o atomi mancanti |
+| `No such moleculetype JZ4` | `#include "jz4.itp"` mancante o posizionato dopo `[ system ]` |
+| `Atom index n in position_restraints out of bounds` | `posre_jz4.itp` incluso dentro il blocco della proteina anziché dopo `jz4.itp` |
+
+Rimuovi il file di prova:
 
 ```bash
 rm check.tpr

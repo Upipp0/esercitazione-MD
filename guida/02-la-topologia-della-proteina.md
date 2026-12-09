@@ -2,12 +2,12 @@
 
 **Tempo: 30 minuti.**
 
-È qui che la struttura smette di essere un elenco di coordinate e diventa
-qualcosa con della fisica attaccata.
+In questo passaggio la struttura smette di essere un semplice elenco di
+coordinate e diventa un modello fisico completo.
 
 ---
 
-## Eseguire pdb2gmx
+## Eseguire `pdb2gmx`
 
 ```bash
 gmx pdb2gmx -f protein.pdb \
@@ -18,16 +18,16 @@ gmx pdb2gmx -f protein.pdb \
             -water tip3p
 ```
 
-| opzione | |
+| opzione | funzione |
 |---|---|
-| `-f` | la proteina ripulita della pagina 01 |
-| `-o` | coordinate in uscita, nel formato proprio di GROMACS |
-| `-p` | **la topologia** — l'output che conta |
-| `-i` | file dei vincoli posizionali, usato alla pagina 06 |
-| `-ff` | quale campo di forze |
-| `-water` | quale modello d'acqua |
+| `-f` | struttura pulita della proteina (pagina 01) |
+| `-o` | coordinate in uscita nel formato `.gro` di GROMACS |
+| `-p` | **file di topologia** (`topol.top`) |
+| `-i` | file dei vincoli posizionali (`posre.itp`), usato alla pagina 06 |
+| `-ff` | campo di forze per la proteina |
+| `-water` | modello d'acqua abbinato |
 
-Deve finire con:
+L'output finale deve riportare:
 
 ```
 Now there are 163 residues with 2614 atoms
@@ -37,51 +37,37 @@ Total mass 18512.384 a.m.u.
 Total charge 6.000 e
 ```
 
-Tre numeri su cui fermarsi.
+Tre numeri da verificare:
 
-**2614 atomi, da 1300.** `pdb2gmx` ha aggiunto 1314 idrogeni. Sa dove metterli
-perché il campo di forze contiene, per ogni residuo, l'elenco di quali idrogeni
-esistono e a quale atomo pesante ciascuno è legato.
+- **2 614 atomi (da 1 300):** `pdb2gmx` ha aggiunto i 1 314 idrogeni mancanti
+  usando le definizioni geometriche dei residui del campo di forze.
+- **Carica totale +6 e:** a pH neutro questa proteina ha più residui basici
+  (Arg, Lys) che acidi (Asp, Glu). La scatola di simulazione dovrà essere resa
+  elettricamente neutra con sei controioni Cl⁻ alla pagina 04.
+- **0 siti virtuali:** conferma che non sono stati introdotti punti di
+  interazione privi di massa.
 
-**Carica totale +6.** A pH neutro questa proteina porta una carica netta di +6:
-più arginine e lisine che aspartati e glutammati. Non è un errore, ma va
-gestito — una scatola periodica carica è non fisica con l'elettrostatica che
-stiamo per usare. La pagina 04 aggiunge sei ioni cloruro.
+### Scelta del campo di forze e del modello d'acqua
 
-**Zero siti virtuali.** Niente di esotico; lo segnalo solo perché un numero
-diverso da zero significherebbe che il campo di forze ha introdotto punti di
-interazione privi di massa.
+- **`amber99sb-ildn`:** campo di forze proteico della famiglia AMBER con
+  raffinamento dello scheletro (`sb`) e delle torsioni laterali di Ile, Leu,
+  Asp e Asn (`ildn`, 2010). È una scelta affidabile per proteine ripiegate;
+  altre famiglie distribuite con GROMACS (`charmm27`, `oplsaa`, `amber14sb`)
+  sono altrettanto valide, purché **non si mescolino tra loro**.
+- **`tip3p`:** modello d'acqua rigido a tre siti, semplice e veloce. Lo usiamo
+  soprattutto perché `amber99sb-ildn` è stato parametrizzato insieme a TIP3P:
+  **campo di forze e modello d'acqua vanno sempre scelti in coppia**, altrimenti
+  il bilanciamento tra interazioni proteina–proteina e proteina–acqua risulta
+  alterato.
 
-### Le due scelte che hai appena fatto
-
-`-ff amber99sb-ildn` e `-water tip3p` non sono impostazioni da accettare a
-occhi chiusi.
-
-**amber99sb-ildn** è un campo di forze per proteine della famiglia AMBER. `99`
-è l'anno del set di parametri, `sb` indica che la catena principale è stata
-riparametrizzata, e `ildn` che i rotameri delle catene laterali di isoleucina,
-leucina, aspartato e asparagina sono stati riparametrizzati di nuovo nel 2010.
-È una scelta standard e ben collaudata per proteine ripiegate. Altri distribuiti
-con GROMACS (`charmm27`, `oplsaa`, la famiglia `gromos`, i più recenti
-`amber14sb`/`amber19sb`) sarebbero tutti difendibili; quello che **non** è
-difendibile è mescolarli.
-
-**tip3p** è un modello d'acqua: tre punti, un ossigeno con una carica e due
-idrogeni, rigido, non polarizzabile. È grezzo ed è veloce, ed è il modello
-insieme al quale sono stati parametrizzati i parametri proteici AMBER — che è
-la vera ragione per usarlo qui. **Campi di forze e modelli d'acqua vanno in
-coppia.** Abbinare una proteina AMBER a un modello d'acqua con cui non è stata
-parametrizzata è un modo comune e silenzioso di ottenere risposte sbagliate.
-
-> **Se pdb2gmx fallisce:** le cause abituali sono un atomo che non riconosce
-> (qualcosa avanzato dalla pulizia), due atomi nello stesso punto (una posizione
-> alternativa che hai dimenticato di togliere), o un residuo che non sa
-> chiamare. Il messaggio di errore nomina il residuo e l'atomo. Torna alla
-> pagina 01.
+> **Se `pdb2gmx` fallisce:** le cause più comuni sono un atomo estraneo rimasto
+> nel PDB, un conformero alternativo non rimosso o un nome di residuo non
+> riconosciuto. Il messaggio indica esattamente residuo e atomo problematici:
+> ricontrolla la pulizia della pagina 01.
 
 ---
 
-## Che cosa c'è dentro topol.top
+## Struttura di `topol.top`
 
 ```bash
 grep -n '^\[\|^#include' topol.top
@@ -104,17 +90,16 @@ grep -n '^\[\|^#include' topol.top
 24850: [ molecules ]
 ```
 
-Venticinquemila righe, ma solo sei idee.
+Nonostante le ~25 000 righe, il file si fonda su sei blocchi chiari:
 
-### `#include` — il file è assemblato da pezzi
+### `#include` — topologia modulare
 
-La riga 21 tira dentro l'intero campo di forze: ogni tipo atomico, ogni
-lunghezza di legame, ogni barriera diedrale. La tua topologia non contiene
-quei numeri; contiene i *nomi* dei parametri, e l'include fornisce i valori.
-**L'ordine degli include è determinante**, e la pagina 03 parla in gran parte
-di questo.
+La riga 21 carica i file del campo di forze con tutte le definizioni dei tipi
+atomici e i relativi parametri. La topologia richiama i *nomi* dei parametri,
+mentre i valori numerici arrivano dagli `#include`. **L'ordine degli
+`#include` è vincolante**, come vedremo alla pagina 03.
 
-### `[ moleculetype ]` — un blocco per ogni tipo di molecola
+### `[ moleculetype ]` — definizione di ciascuna specie
 
 ```
 [ moleculetype ]
@@ -122,18 +107,13 @@ di questo.
 Protein_chain_A     3
 ```
 
-Dichiara una molecola che si chiama `Protein_chain_A`. Tutto ciò che segue,
-fino al prossimo `[ moleculetype ]`, la descrive.
+Dichiara il tipo molecolare `Protein_chain_A`. `nrexcl 3` impone di **escludere
+le interazioni non legate tra atomi separati da 3 o meno legami covalenti**,
+già governati da legami, angoli e diedri. Le coppie esattamente a 3 legami di
+distanza (coppie **1–4**) vengono poi reintrodotte con peso scalato nella
+sezione `[ pairs ]`, in coerenza con la calibrazione dei diedri.
 
-`nrexcl 3` significa: **non calcolare interazioni non legate fra atomi separati
-da tre legami o meno.** Quegli atomi sono già tenuti dai termini di legame,
-angolo e diedro; aggiungerci sopra una repulsione di Lennard-Jones sarebbe
-contare due volte. È anche il motivo per cui esiste una sezione `[ pairs ]`: le
-coppie 1-4 (esattamente a tre legami di distanza) sono escluse dal calcolo non
-legato normale e poi rimesse con intensità ridotta, perché i parametri diedrali
-sono stati ricavati così.
-
-### `[ atoms ]` — una riga per atomo
+### `[ atoms ]` — elenco degli atomi
 
 ```
 ;   nr   type  resnr residue  atom   cgnr     charge       mass
@@ -141,19 +121,18 @@ sono stati ricavati così.
      2      H      1    MET     H1      2     0.1984      1.008
 ```
 
-| | |
+| campo | significato |
 |---|---|
-| `nr` | numero dell'atomo — **è l'ordine in cui deve stare il file di coordinate** |
-| `type` | il tipo atomico del campo di forze. `N3` non è "azoto", è "il tipo di azoto che AMBER chiama N3", il che ne fissa i parametri di van der Waals |
-| `residue`, `atom` | nomi, per comodità tua e per i gruppi di indice |
-| `cgnr` | gruppo di carica — un raggruppamento ereditato dal passato, irrilevante con gli schemi di taglio moderni |
-| `charge` | la carica parziale, in unità di carica elementare |
-| `mass` | in u.m.a. |
+| `nr` | indice dell'atomo (**deve seguire l'ordine del file di coordinate**) |
+| `type` | tipo atomico nel campo di forze (fissa i parametri di van der Waals e i legami) |
+| `residue`, `atom` | nomi di residuo e atomo |
+| `cgnr` | gruppo di carica (retaggio storico, ininfluente con lo schema Verlet) |
+| `charge` | carica parziale (in unità di carica elementare $e$) |
+| `mass` | massa atomica (in u.m.a.) |
 
-Scorri fino in fondo alla sezione e troverai `; qtot 6` — un totale progressivo
-che conferma il +6.
+In fondo alla sezione il commento `; qtot 6` conferma la carica complessiva +6.
 
-### `[ bonds ]`, `[ angles ]`, `[ dihedrals ]` — la connettività
+### `[ bonds ]`, `[ angles ]`, `[ dihedrals ]` e `[ pairs ]`
 
 ```
 [ bonds ]
@@ -161,27 +140,19 @@ che conferma il +6.
     1     2     1
 ```
 
-L'atomo 1 è legato all'atomo 2, con funzione di tipo 1 (una molla armonica).
-**Qui non ci sono numeri.** Nessuna lunghezza di equilibrio, nessuna costante di
-forza. GROMACS guarda i *tipi* degli atomi 1 e 2 — `N3` e `H` — e trova i
-parametri per quella coppia nel campo di forze incluso. La topologia dichiara
-la chimica; il campo di forze dichiara la fisica.
-
-Le quattro sezioni sono quattro modi di guardare gli stessi atomi:
+L'atomo 1 è legato all'atomo 2 tramite funzione `1` (potenziale armonico). Non
+compaiono valori numerici: GROMACS risale ai tipi `N3` e `H` e recupera
+automaticamente lunghezza e costante di forza dal campo di forze incluso.
 
 ![i quattro tipi di termine](../img/02-termini.png)
 
-Le prime tre sono i termini legati del campo di forze che hai visto alla pagina
-00: una molla per ogni legame, una per ogni angolo, un termine periodico per
-ogni rotazione. La quarta, `[ pairs ]`, è la correzione di cui si parlava
-sopra: le coppie 1-4 sono escluse dal calcolo non legato normale e rimesse a
-forza ridotta.
+Le quattro sezioni descrivono i termini energetici su gruppi di 2, 3 o 4 atomi
+consecutivi: legami (`[ bonds ]`), angoli di legame (`[ angles ]`), torsioni
+diedrali (`[ dihedrals ]`, con una seconda sezione per i diedri impropri che
+mantengono la planarità di anelli e gruppi peptidici) e interazioni 1–4
+scalate (`[ pairs ]`).
 
-È esattamente il meccanismo che sfrutteremo alla pagina successiva, ed è anche
-il meccanismo che fallisce rumorosamente se i tipi atomici di un ligando non
-sono stati dichiarati.
-
-### `[ system ]` e `[ molecules ]` — l'inventario
+### `[ system ]` e `[ molecules ]` — l'inventario del sistema
 
 ```
 [ system ]
@@ -192,27 +163,24 @@ Protein
 Protein_chain_A     1
 ```
 
-`[ molecules ]` è la distinta della scatola di simulazione: quali
-`[ moleculetype ]` sono presenti e quanti di ciascuno. **L'ordine delle righe
-qui deve corrispondere all'ordine degli atomi nel file di coordinate**, e il
-totale deve corrispondere al numero di atomi. Diventerà di cinque righe entro
-la fine della pagina 04.
+`[ molecules ]` elenca quali `[ moleculetype ]` compaiono nella scatola e in
+quante copie. **L'ordine delle righe deve coincidere esattamente con l'ordine
+degli atomi nel file di coordinate**, e la somma degli atomi deve combaciare.
 
-### posre.itp
+### `posre.itp`
 
 ```bash
 head -8 posre.itp
-wc -l posre.itp     # 1301 atomi vincolati + intestazione
+wc -l posre.itp     # 1300 atomi vincolati + intestazione
 ```
 
-Una riga per ogni atomo pesante, ciascuna dice "tieni questo atomo dov'è con
-una molla da 1000 kJ mol⁻¹ nm⁻²". Nota che cosa *non* vincola: gli idrogeni che
-`pdb2gmx` ha appena costruito, liberi di trovarsi la propria posizione. Non
-serve fino alla pagina 06.
+Applica una molla armonica (`1000 kJ mol⁻¹ nm⁻²`) a ogni atomo pesante della
+proteina, lasciando liberi gli idrogeni appena costruiti. Lo attiveremo durante
+l'equilibratura (pagina 06).
 
 ---
 
-## Il file .gro, e in che cosa differisce da un PDB
+## Il formato `.gro` a confronto con il PDB
 
 ```bash
 head -3 protein_processed.gro
@@ -220,15 +188,16 @@ tail -2 protein_processed.gro
 ```
 
 ```
-                           <- riga 1: un titolo libero
- 2614                      <- riga 2: IL NUMERO DI ATOMI
+                           <- riga 1: titolo libero
+ 2614                      <- riga 2: NUMERO DI ATOMI
     1MET      N    1   0.556  -1.596  -0.893
   ...
   163ASN    OC2 2614   0.624  -0.616  -0.140
-   4.06907   4.19267   5.07333     <- ultima riga: LA SCATOLA
+   4.06907   4.19267   5.07333     <- ultima riga: VETTORI DELLA SCATOLA
 ```
 
-Anche qui ogni riga di atomo è a formato fisso:
+Ogni riga di atomo è a formato fisso (con tre colonne opzionali aggiuntive per
+le velocità):
 
 ```
     1MET      N    1   0.556  -1.596  -0.893
@@ -237,40 +206,31 @@ Anche qui ogni riga di atomo è a formato fisso:
 resnr resname atom  nr    x       y       z
 ```
 
-e può portare tre campi in più, di 8 caratteri ciascuno, con la velocità.
-
-### Le differenze che contano
-
-| | PDB | GRO |
+| caratteristica | PDB | GRO |
 |---|---|---|
-| **unità** | ångström | **nanometri** |
-| **riga 2** | niente di speciale | **il numero di atomi**, e deve essere giusto |
-| **ultima riga** | niente di speciale | **i vettori della scatola**, sempre presenti |
-| **velocità** | non si possono scrivere | colonne extra opzionali |
-| **elemento, occupanza, fattore B** | sì | **no** |
-| **identificativo di catena** | sì | **no** |
-| **precisione** | 3 decimali in Å = 0,001 Å | 3 decimali in nm = 0,01 Å |
+| **unità di lunghezza** | ångström (Å) | **nanometri (nm)** |
+| **riga 2** | nessuna regola | **numero esatto di atomi** |
+| **ultima riga** | nessuna regola | **vettori della scatola**, sempre presenti |
+| **velocità** | non supportate | colonne opzionali |
+| **elemento, occupazione, fattore B** | presenti | assenti |
+| **identificativo di catena** | presente | assente |
+| **precisione** | 0,001 Å | 0,01 Å (0,001 nm) |
 
-Tre di queste hanno conseguenze pratiche oggi.
+Tre conseguenze pratiche:
 
-**Un fattore dieci.** Ogni coordinata in `protein_processed.gro` è un decimo di
-quella del PDB. Confondere i due produce una struttura dieci volte più grande,
-il che fallisce in modo spettacolare e quindi innocuo.
+1. **Fattore dieci:** le coordinate in `.gro` sono in nm (un decimo dei valori
+   in Å). Confondere le unità genera una struttura dieci volte più grande, che
+   fa fallire subito la simulazione in modo evidente.
+2. **Nessun identificativo di catena:** in GROMACS le catene distinte sono
+   definite come `[ moleculetype ]` separati nella topologia, non nelle
+   coordinate.
+3. **Riga 2 e ultima riga sono dati strutturali:** nella pagina 03 modificherai
+   un `.gro` a mano e dovrai aggiornare con precisione la riga 2 conservando
+   intatta la riga finale della scatola.
 
-**Niente catene.** GROMACS non traccia le catene nelle coordinate. Una proteina
-a più catene diventa più voci `[ moleculetype ]`; l'identità vive nella
-topologia, non nella struttura.
-
-**La riga 2 e l'ultima riga sono dati, non decorazione.** Alla pagina
-successiva modificherai un `.gro` a mano, ed entrambe dovranno sopravvivere.
-Un `.gro` la cui riga 2 è in disaccordo con il numero di righe di atomo viene
-troncato in silenzio, o letto oltre la fine.
-
-> **Perché un formato a precisione più bassa?** Perché il `.gro` è una comodità
-> leggibile a occhio. Le traiettorie vere si scrivono in `.xtc`, un formato
-> binario compresso che memorizza le coordinate a una precisione regolabile
-> (0,001 nm di default) ed è circa dieci volte più piccolo del testo
-> equivalente. Ne produrrai uno alla pagina 07.
+> Le traiettorie di produzione non si salvano in `.gro` (testuale e pesante),
+> ma in `.xtc`, un formato binario compresso (~10 volte più piccolo) con
+> precisione di 0,001 nm di default.
 
 ---
 

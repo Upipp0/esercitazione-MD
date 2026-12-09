@@ -74,11 +74,11 @@ comune.componi(
     os.path.join(odir, "03-ligando.png"),
     didascalie=[
         "10 atomi pesanti, nessun idrogeno: i raggi X non\n"
-        "li vedono.  Questi sono i nomi che ritrovi in\n"
-        "jz4_crystal.pdb e in complex.gro",
-        "22 atomi.  In giallo i 12 idrogeni aggiunti; in\n"
+        "li rilevano. Questi sono i nomi che ritrovi in\n"
+        "jz4_crystal.pdb e in complex.gro.",
+        "22 atomi. In giallo i 12 idrogeni aggiunti; in\n"
         "verde l'idrogeno ossidrilico, che porta la carica\n"
-        "piu positiva di tutta la molecola",
+        "più positiva di tutta la molecola.",
     ],
     didascalia_h=118,
 )

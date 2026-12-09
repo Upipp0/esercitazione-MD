@@ -73,12 +73,12 @@ b = os.path.join(tmp, "_sistema_b.png")
 comune.rendi(b, 1250, 1250)
 
 comune.componi(
-    [(a, "La scatola, piena"), (b, "La stessa scatola, tagliata a meta")],
+    [(a, "La scatola, piena"), (b, "La stessa scatola, tagliata a metà")],
     out,
-    didascalie=["10 226 molecole d'acqua disegnate come punti:\n"
-                "prendono la forma del dodecaedro rombico",
-                "dentro ci sono la proteina (grigio), il ligando\n"
-                "(arancione) e gli ioni Na+ (viola) e Cl- (verde)"],
+    didascalie=["10 226 molecole d'acqua disegnate come sfere:\n"
+                "assumono la forma del dodecaedro rombico.",
+                "All'interno: proteina (grigio), ligando (arancione)\n"
+                "e ioni Na⁺ (viola) e Cl⁻ (verde)."],
     didascalia_h=86,
 )
 os.remove(a)

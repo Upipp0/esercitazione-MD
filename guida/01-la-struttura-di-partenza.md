@@ -4,32 +4,28 @@
 
 ---
 
-## Di che cosa è fatto il sistema
+## Il sistema biologico
 
 ![la proteina e il ligando](../img/01-proteina.png)
 
-La proteina è il **lisozima del batteriofago T4**, 163 amminoacidi. Non è il
-lisozima in sé a interessarci: questa è una variante costruita in laboratorio
-apposta per studiare come una piccola molecola si lega dentro una proteina.
+Il sistema è il **lisozima del batteriofago T4** (163 amminoacidi), in una
+variante ingegnerizzata appositamente per studiare il riconoscimento molecolare
+in cavità sepolte. Due residui sono stati mutati (in blu nella figura):
 
-Due amminoacidi sono stati cambiati, e sono quelli in blu nella figura.
+- **`Leu99 → Ala` (L99A):** sostituire la catena laterale ingombrante della
+  leucina con quella minima dell'alanina crea una **cavità idrofobica interna**
+  capace di ospitare una piccola molecola organica.
+- **`Met102 → Gln` (M102Q):** introduce nella parete apolare della cavità un
+  **unico gruppo polare**, in grado di formare un legame a idrogeno.
 
-- **Leu99 → Ala** (L99A). La leucina ha una catena laterale voluminosa;
-  l'alanina ce l'ha minuscola. Accorciarla lascia un buco: una **cavità
-  vuota** nel cuore idrofobico della proteina, grande quanto una piccola
-  molecola organica.
-- **Met102 → Gln** (M102Q). La cavità appena creata è tutta apolare. Mettendoci
-  dentro una glutammina si aggiunge **un solo gruppo polare**, capace di fare
-  un legame a idrogeno.
-
-Il ligando, il **2-propilfenolo** (sigla `JZ4` nel file PDB), sta dentro quella
-cavità. È una molecola quasi tutta apolare, tranne per un ossidrile.
-La domanda dell'esperimento, in fondo, è questa: quell'ossidrile andrà a cercare la
-glutammina?
+All'interno della cavità si trova il **2-propilfenolo** (nome residuo `JZ4`),
+una molecola quasi interamente apolare con un solo gruppo ossidrilico (`–OH`).
+La domanda guida dell'esercitazione è chiara: durante la dinamica, quell'OH
+interagisce stabilmente con la glutammina introdotta dalla mutazione?
 
 ---
 
-## Che cosa c'è dentro il file
+## Ispezionare il file PDB
 
 ```bash
 cd ~/esercitazione-MD/run
@@ -42,11 +38,11 @@ HEADER    HYDROLASE                               11-JUN-09   3HTB
 TITLE     2-PROPYLPHENOL IN COMPLEX WITH T4 LYSOZYME L99A/M102Q
 ```
 
-È una struttura cristallografica a raggi X a 1,9 Å di risoluzione. Prima di
-usarla, scopri che cosa contiene davvero:
+Si tratta di una struttura cristallografica a raggi X (risoluzione 1,9 Å).
+Verifichiamo tutto ciò che contiene:
 
 ```bash
-grep -c '^ATOM'   3HTB.pdb      # 1364  -- la proteina
+grep -c '^ATOM'   3HTB.pdb      # 1364 -- atomi della proteina
 grep '^HETATM' 3HTB.pdb | cut -c18-20 | sort | uniq -c
 ```
 
@@ -57,16 +53,16 @@ grep '^HETATM' 3HTB.pdb | cut -c18-20 | sort | uniq -c
      10 PO4
 ```
 
-Quindi il file contiene la proteina, **220 molecole d'acqua cristallografiche**,
-**due ioni fosfato** e un **β-mercaptoetanolo** avanzati dal tampone di
-cristallizzazione, e quello che ci interessa: **JZ4**, i dieci atomi del
-2-propilfenolo.
+Oltre alla proteina, il file include **220 molecole d'acqua cristallografiche**,
+**due ioni fosfato** (`PO4`) e un **β-mercaptoetanolo** (`BME`) provenienti dal
+tampone di cristallizzazione, più i dieci atomi pesanti del nostro ligando
+**`JZ4`**.
 
 ### Anatomia di una riga PDB
 
-Un file PDB è a **formato fisso**: il significato di un carattere dipende dalla
-colonna in cui si trova, non da quanti spazi lo precedono. È per questo che si
-tagliano colonne invece di separare sugli spazi.
+Il formato PDB è **a colonne fisse**: il significato di ogni campo dipende
+dalla sua posizione di colonna, non dagli spazi separatori. Per questo in
+`awk`/`cut` si selezionano gli intervalli di colonne.
 
 ```
 HETATM 1385  OAB JZ4 A 167      23.412 -23.536  -4.342  1.00 13.88           O
@@ -77,32 +73,31 @@ record seriale nome  resName     x       y       z       occ   B-factor      ele
                       resSeq
 ```
 
-| colonne | campo | che cos'è |
+| colonne | campo | significato |
 |---|---|---|
 | 1–6 | tipo di record | `ATOM` per il polimero biologico, `HETATM` per tutto il resto |
-| 7–11 | seriale | numero dell'atomo |
-| 13–16 | nome dell'atomo | **unico all'interno del residuo**, es. `CA`, `OAB` |
-| 17 | altLoc | indicatore di posizione alternativa — vedi sotto |
-| 18–20 | nome del residuo | `MET`, `HOH`, `JZ4` |
-| 22 | catena | `A` |
-| 23–26 | numero di residuo | all'interno della catena |
-| 31–54 | x, y, z | **in ångström** |
-| 55–60 | occupanza | in quale frazione del cristallo l'atomo sta lì |
-| 61–66 | fattore B | quanto era sfumata la densità elettronica |
+| 7–11 | seriale | indice progressivo dell'atomo |
+| 13–16 | nome atomo | unico all'interno del residuo (es. `CA`, `OAB`) |
+| 17 | `altLoc` | indicatore di conformazione alternativa (vedi sotto) |
+| 18–20 | nome residuo | es. `MET`, `HOH`, `JZ4` |
+| 22 | catena | es. `A` |
+| 23–26 | numero residuo | numerazione lungo la catena |
+| 31–54 | `x, y, z` | coordinate cartesiane **in ångström (Å)** |
+| 55–60 | occupazione | frazione di molecole del cristallo in quella posizione |
+| 61–66 | fattore B | misura del disordine / mobilità della densità elettronica |
 
-Tre cose mancano da quell'elenco, e conteranno tutte e tre:
+Un file PDB **non** basta per avviare una simulazione, perché mancano tre
+informazioni fondamentali:
 
-1. **Niente idrogeni.** I raggi X diffondono sugli elettroni, e l'idrogeno ne
-   ha uno. A 1,9 Å non si vedono. Circa metà degli atomi della tua simulazione
-   non esiste ancora in questo file.
-2. **Niente legami.** Il file dice dove sono gli atomi, non che cosa è attaccato
-   a che cosa.
-3. **Niente cariche, masse, tipi atomici.** Niente di ciò che serve al campo di
-   forze.
+1. **Gli atomi di idrogeno:** i raggi X diffrangono sugli elettroni e a 1,9 Å
+   gli idrogeni non sono visibili; manca circa metà degli atomi del soluto.
+2. **La connettività:** il file elenca coordinate, non i legami covalenti.
+3. **I parametri fisici:** mancano cariche parziali, masse e tipi atomici.
 
-Fornire tutte e tre queste cose è ciò che significa "costruire una topologia".
+Costruire la topologia (pagine 02–03) significa integrare proprio queste tre
+informazioni.
 
-### Posizioni alternative
+### Conformazioni alternative (`altLoc`)
 
 ```bash
 grep '^ATOM' 3HTB.pdb | cut -c17 | sort | uniq -c
@@ -114,17 +109,15 @@ grep '^ATOM' 3HTB.pdb | cut -c17 | sort | uniq -c
      64 B
 ```
 
-Sessantaquattro atomi compaiono **due volte**, una con `A` in colonna 17 e una
-con `B`. Succede perché un cristallo contiene miliardi di copie della stessa proteina,
-e una catena laterale flessibile può essere orientata in un modo in alcune
-copie e in un altro modo nelle altre. La densità elettronica le mostra
-entrambe, e il cristallografo le ha modellate entrambe.
+Sessantaquattro atomi compaiono due volte (etichettati `A` e `B` in colonna 17):
+nel cristallo, alcune catene laterali flessibili popolano due orientazioni
+distinte, entrambe visibili nella densità elettronica.
 
 ![due conformeri della Gln102](../img/01-altloc.png)
 
-Una simulazione non può avere un atomo in due posti. Devi sceglierne uno. Tieni
-`A` (per convenzione è quella a occupanza maggiore). Se te ne dimentichi,
-`pdb2gmx` alla pagina successiva si fermerà con un errore di atomo duplicato.
+In dinamica molecolare ogni atomo può occupare una sola posizione iniziale.
+Conserviamo il conformero `A` (per convenzione quello a maggiore occupazione);
+lasciare entrambi farebbe fallire `pdb2gmx` con un errore di atomo duplicato.
 
 ```bash
 grep '^ATOM' 3HTB.pdb | awk 'substr($0,17,1)!=" "' | cut -c18-27 | sort -u
@@ -135,35 +128,34 @@ ARG A 154   ARG A  80   ARG A  96   ASN A  68   ASP A  72
 GLN A 102   LYS A 147   MET A   1   THR A  21   TYR A  24
 ```
 
-Nota che **la Gln102 è fra queste** — proprio il residuo di cui parla tutto
-l'esperimento. Quale dei due conformeri tenere non è una scelta banale;
-prendiamo `A`, e la simulazione è poi libera di muoverlo.
+Anche **`Gln102`** — proprio il residuo chiave del nostro studio — presenta due
+conformeri. Partiamo dal conformero `A`; durante la dinamica la catena laterale
+sarà libera di esplorare le proprie orientazioni.
 
 ---
 
-## Decidere che cosa tenere
+## Che cosa tenere e che cosa eliminare
 
-| nel file | tenerlo? | perché |
+| componente | tenere? | motivo |
 |---|---|---|
-| proteina, catena A | **sì** | è la cosa che si simula |
-| JZ4 | **sì** | è l'altra cosa che si simula |
-| 220 HOH | **no** | stiamo per aggiungerne diecimila nostre, alla densità giusta e con le velocità |
-| 2 × PO4 | **no** | tampone. Non fa parte della domanda, e ciascuno richiederebbe parametri propri |
-| BME | **no** | tampone |
-| altLoc B | **no** | non puoi tenerli entrambi |
-| idrogeni | *assenti* | li costruirà `pdb2gmx` |
+| proteina (catena A) | **sì** | bersaglio principale della simulazione |
+| ligando `JZ4` | **sì** | piccola molecola nel sito attivo |
+| 220 acque `HOH` | **no** | aggiungeremo oltre 10 000 molecole d'acqua alla densità corretta |
+| 2 × `PO4` | **no** | additivo del tampone estraneo al quesito biologico |
+| `BME` | **no** | additivo del tampone |
+| `altLoc B` | **no** | non si possono simulare due posizioni simultanee per lo stesso atomo |
+| idrogeni | *assenti* | saranno aggiunti da `pdb2gmx` (proteina) e da Open Babel (ligando) |
 
-Una scelta che vale la pena notare: tenere le acque cristallografiche a volte è
-la decisione *giusta*, quando un'acqua è sepolta nella proteina ed è
-chiaramente strutturale. Qui sono tutte in superficie, quindi vanno via.
+> **Eccezione importante nella pratica:** le acque cristallografiche *sepolte*
+> nei siti attivi, con ruolo strutturale o catalitico, vanno spesso conservate.
+> In `3HTB` le acque sono tutte superficiali, quindi possono essere rimosse.
 
 ---
 
-## Fare la pulizia
+## Pulizia e separazione dei file
 
-Proteina e ligando vanno separati, perché saranno trattati da macchinari
-completamente diversi: la proteina da un campo di forze che la conosce già, il
-ligando con parametri che forniamo a mano.
+Separiamo proteina e ligando in due file distinti, perché verranno
+parametrizzati con procedure diverse:
 
 ```bash
 awk '/^ATOM/ && substr($0,22,1)=="A" && (substr($0,17,1)==" " || substr($0,17,1)=="A") {
@@ -177,42 +169,36 @@ awk '/^HETATM/ && substr($0,18,3)=="JZ4" {
      END {print "END"}' 3HTB.pdb > jz4_crystal.pdb
 ```
 
-Leggi il primo pezzo per pezzo:
+Nel primo comando:
+- `/^ATOM/` seleziona solo la proteina (escludendo tutti gli `HETATM`);
+- `substr($0,22,1)=="A"` seleziona la catena A;
+- `substr($0,17,1)==" " || =="A"` scarta i conformeri `B`;
+- `substr($0,1,16) " " substr($0,18)` azzera la colonna 17, evitando che
+  l'etichetta `A` residua generi avvisi nei programmi successivi.
 
-- `/^ATOM/` — solo la proteina, il che scarta in un colpo tutti gli `HETATM`;
-- `substr($0,22,1)=="A"` — catena A;
-- `substr($0,17,1)==" " || =="A"` — nessuna posizione alternativa, oppure il
-  conformero A;
-- `print substr($0,1,16) " " substr($0,18)` — copia la riga ma svuota la
-  colonna 17, perché una volta tolto il conformero B l'etichetta `A` è una
-  bugia, e alcuni programmi trattano un altLoc non vuoto come un avvertimento.
-
-Controlla:
+Verifica subito i conteggi:
 
 ```bash
-grep -c '^ATOM' protein.pdb          # 1300  = 1364 - 64 (i conformeri B)
+grep -c '^ATOM' protein.pdb          # 1300 (= 1364 - 64 conformeri B)
 grep -c '^HETATM' jz4_crystal.pdb    # 10
 grep '^ATOM' protein.pdb | cut -c23-27 | sort -un | wc -l   # 163 residui
 ```
 
-> Se uno di questi numeri è diverso, fermati e scopri perché prima di andare
-> avanti. Un errore qui si propaga silenziosamente in tutto il resto.
+> Se uno di questi numeri non coincide, fermati e correggi prima di proseguire:
+> un errore nella pulizia si propaga silenziosamente nei passi successivi.
 
 ---
 
-## Com'è fatto il ligando
+## Struttura del ligando
 
 ```bash
 cat jz4_crystal.pdb
 ```
 
-Dieci atomi pesanti: `C4 C7 C8 C9 C10 C11 C12 C13 C14 OAB`. Nove carboni e un
-ossigeno — C₉H₁₂O, 2-propilfenolo. I dodici idrogeni mancano, come previsto.
-
-L'anello è C7–C8–C9–C10–C12–C11, l'ossigeno ossidrilico `OAB` pende da C10, e
-la catena propilica C13–C14–C4 pende da C12, che è adiacente a C10. Da qui
-*2*-propilfenolo: il gruppo propilico sta sul carbonio adiacente a quello che
-porta l'OH.
+Dieci atomi pesanti (`C4`, `C7–C14`, `OAB`), corrispondenti al **2-propilfenolo**
+(C₉H₁₂O, privo dei 12 idrogeni): anello aromatico `C7–C8–C9–C10–C12–C11`,
+ossigeno ossidrilico `OAB` legato a `C10` e catena propilica `C13–C14–C4` sul
+carbonio adiacente `C12`.
 
 ---
 
