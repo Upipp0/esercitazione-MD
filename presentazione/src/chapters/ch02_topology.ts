@@ -1,6 +1,6 @@
 /**
  * Chapter 02 — Sala Topologia (pdb2gmx & Interactive topol.top Roll-Down Monitor):
- *   Beat 1: pdb2gmx materializing 1,313 hydrogens onto 3HTB + amber99sb-ildn / tip3p pairing
+ *   Beat 1: pdb2gmx materializing 1,313 hydrogens + their new X–H covalent bonds onto 3HTB amino-acid sticks
  *   Beat 2: CENTERPIECE Interactive `topol.top` Roll-Down Monitor paired with multi-atom
  *           clicking (1/2/3/4 atoms) on the freely rotating 3D JZ4 molecule!
  *   Beat 3: .pdb (Å) vs .gro (nm, 10x factor) & posre.itp restraint preview
@@ -18,7 +18,7 @@ import {
 } from '../mol/primitives';
 import type { StickAssembly } from '../mol/primitives';
 import { createPotentialPlot } from '../math3b1b/PlotCanvas';
-import type { PotentialPlotHandle } from '../math3b1b/PlotCanvas';
+import type { PotentialKind, PotentialOverride, PotentialPlotHandle } from '../math3b1b/PlotCanvas';
 import { createActionBtn, createBtnRow, createCallout, pose } from './shared';
 import type { SharedRig } from './shared';
 
@@ -28,8 +28,57 @@ export function createChapter02(rig: SharedRig): ChapterDef {
   // --------------------------------------------------------------------------- Beat 1: Hydrogen spawn
   let hGroup: THREE.Group | null = null;
   let hMesh: THREE.InstancedMesh | null = null;
+  let hBondMesh: THREE.InstancedMesh | null = null;
+  let protSticks: StickAssembly | null = null;
   let hSpawnT = 0;
-  const hDummy = new THREE.Object3D();
+  const H_SPAWN_END = 1.2;
+
+  // Precomputed once: parent heavy atom (P), final H position, unit P→H direction, bond length, bond orientation.
+  const nH = htb3.hydrogens.length;
+  const hParent = new Float32Array(nH * 3);
+  const hFinal = new Float32Array(nH * 3);
+  const hBondLen = new Float32Array(nH);
+  const hBondQuat: THREE.Quaternion[] = [];
+  {
+    const Y_AXIS = new THREE.Vector3(0, 1, 0);
+    const dir = new THREE.Vector3();
+    for (let i = 0; i < nH; i++) {
+      const [hx, hy, hz, pIdx] = htb3.hydrogens[i];
+      const px = htb3.atoms.coords[pIdx * 3];
+      const py = htb3.atoms.coords[pIdx * 3 + 1];
+      const pz = htb3.atoms.coords[pIdx * 3 + 2];
+      hParent.set([px, py, pz], i * 3);
+      hFinal.set([hx, hy, hz], i * 3);
+      dir.set(hx - px, hy - py, hz - pz);
+      hBondLen[i] = dir.length();
+      dir.normalize();
+      hBondQuat.push(new THREE.Quaternion().setFromUnitVectors(Y_AXIS, dir));
+    }
+  }
+  const glnCa = htb3.residues.find((r) => r.id === 102)?.ca ?? [0, 0, 0];
+
+  const m4 = new THREE.Matrix4();
+  const vPos = new THREE.Vector3();
+  const vScale = new THREE.Vector3();
+  const qIdent = new THREE.Quaternion();
+
+  /** Grow hydrogen i from its parent heavy atom: sphere slides out along the new X–H bond, bond cylinder lengthens. */
+  const writeHydrogen = (i: number, ease: number): void => {
+    if (!hMesh || !hBondMesh) return;
+    const o = i * 3;
+    const cx = hParent[o] + (hFinal[o] - hParent[o]) * ease;
+    const cy = hParent[o + 1] + (hFinal[o + 1] - hParent[o + 1]) * ease;
+    const cz = hParent[o + 2] + (hFinal[o + 2] - hParent[o + 2]) * ease;
+    const s = Math.max(0.001, ease);
+    m4.compose(vPos.set(cx, cy, cz), qIdent, vScale.set(s, s, s));
+    hMesh.setMatrixAt(i, m4);
+    m4.compose(
+      vPos.set((hParent[o] + cx) * 0.5, (hParent[o + 1] + cy) * 0.5, (hParent[o + 2] + cz) * 0.5),
+      hBondQuat[i],
+      vScale.set(1, Math.max(0.001, hBondLen[i] * ease), 1),
+    );
+    hBondMesh.setMatrixAt(i, m4);
+  };
 
   const disposeHydrogens = (): void => {
     if (hGroup) {
@@ -37,30 +86,45 @@ export function createChapter02(rig: SharedRig): ChapterDef {
       disposeObject(hGroup);
       hGroup = null;
       hMesh = null;
+      hBondMesh = null;
+      protSticks = null;
     }
   };
 
   const mountHydrogens = (ctx: AppContext): void => {
     disposeHydrogens();
     hGroup = new THREE.Group();
-    const nH = htb3.hydrogens.length;
-    const geo = new THREE.SphereGeometry(0.24, 8, 6);
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0x5fe3ff,
-      emissive: 0x164e63,
-      emissiveIntensity: 0.65,
-      roughness: 0.3,
+
+    // Full heavy-atom amino-acid sticks (no cartoon hiding the new X–H bonds)
+    protSticks = createStickAssembly(Float32Array.from(htb3.atoms.coords), htb3.atoms.elem, htb3.bonds, {
+      carbonColor: 0x94a3b8,
+      atomScale: 0.72,
+      bondRadius: 0.11,
     });
-    hMesh = new THREE.InstancedMesh(geo, mat, nH);
-    for (let i = 0; i < nH; i++) {
-      const [x, y, z] = htb3.hydrogens[i];
-      hDummy.position.set(x, y, z);
-      hDummy.scale.setScalar(0.001);
-      hDummy.updateMatrix();
-      hMesh.setMatrixAt(i, hDummy.matrix);
-    }
+    // Subtle cobalt highlight on the mutated Ala99 & Gln102 carbons
+    const cMut = new THREE.Color(0x257de0);
+    htb3.atoms.resId.forEach((rid, i) => {
+      if ((rid === 99 || rid === 102) && htb3.atoms.elem[i] === 'C') protSticks!.setAtomColor(i, cMut);
+    });
+    hGroup.add(protSticks.group);
+
+    hMesh = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.21, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xe6fbff, emissive: 0x38bdf8, emissiveIntensity: 0.65, roughness: 0.3 }),
+      nH,
+    );
+    hBondMesh = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.085, 0.085, 1, 8, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x5fe3ff, emissive: 0x0ea5e9, emissiveIntensity: 0.65, roughness: 0.35 }),
+      nH,
+    );
+    // instances start collapsed on their parents and grow every frame: skip the stale instance bounding sphere
+    hMesh.frustumCulled = false;
+    hBondMesh.frustumCulled = false;
+    for (let i = 0; i < nH; i++) writeHydrogen(i, 0);
     hMesh.instanceMatrix.needsUpdate = true;
-    hGroup.add(hMesh);
+    hBondMesh.instanceMatrix.needsUpdate = true;
+    hGroup.add(hBondMesh, hMesh);
     ctx.space.stageGroup.add(hGroup);
     hSpawnT = 0;
   };
@@ -103,14 +167,105 @@ export function createChapter02(rig: SharedRig): ChapterDef {
   let outlineGroup: THREE.Group | null = null;
   let monitorEl: HTMLElement | null = null;
   let potPlot: PotentialPlotHandle | null = null;
+  let potKind: PotentialKind | null = null;
   let activeKey: TopolSectionKey = 'dihedrals';
   let selectedAtoms: number[] = [];
   let autoSpin = true;
+
+  // Floating 3D atom tags (name, type, charge, mass) projected next to each clicked atom
+  let labelsLayer: HTMLDivElement | null = null;
+  let atomTags: { idx: number; el: HTMLDivElement; w: number; h: number }[] = [];
+  const fmtSigned = (v: number, dec: number): string => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(dec).replace('.', ',')}`;
+  const fmtMass = (m: number): string => (m >= 10 ? m.toFixed(2) : m.toFixed(3)).replace('.', ',');
+
+  const rebuildAtomTags = (): void => {
+    if (!labelsLayer) return;
+    labelsLayer.replaceChildren();
+    atomTags = selectedAtoms.map((idx, k) => {
+      const a = jz4.atoms[idx];
+      const tag = document.createElement('div');
+      tag.className = 'atom-tag';
+      const head = document.createElement('div');
+      head.className = 'atom-tag-head';
+      const n = document.createElement('span');
+      n.className = 'atom-tag-idx';
+      n.textContent = String(k + 1);
+      const name = document.createElement('strong');
+      name.className = 'atom-tag-name';
+      name.textContent = a.name;
+      const type = document.createElement('span');
+      type.className = 'atom-tag-type';
+      type.textContent = a.type;
+      head.append(n, name, type);
+      const meta = document.createElement('div');
+      meta.className = 'atom-tag-meta';
+      meta.textContent = `q = ${fmtSigned(a.charge, 3)} e · m = ${fmtMass(a.mass)} u`;
+      tag.append(head, meta);
+      labelsLayer!.append(tag);
+      return { idx, el: tag, w: tag.offsetWidth, h: tag.offsetHeight };
+    });
+  };
+
+  const tagCenter = new THREE.Vector3();
+  const tagAtom = new THREE.Vector3();
+  /** Project every tag next to its atom, pushed radially outward from the molecule centre, then de-overlap. */
+  const layoutAtomTags = (ctx: AppContext): void => {
+    if (!topoGroup || atomTags.length === 0) return;
+    const cam = ctx.space.camera;
+    cam.updateMatrixWorld();
+    topoGroup.updateMatrixWorld();
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    tagCenter.set(0, 0, 0).applyMatrix4(topoGroup.matrixWorld).project(cam);
+    const cx = (tagCenter.x * 0.5 + 0.5) * W;
+    const cy = (-tagCenter.y * 0.5 + 0.5) * H;
+    const placed = atomTags.map((t) => {
+      tagAtom.copy(atomVec(t.idx)).applyMatrix4(topoGroup!.matrixWorld).project(cam);
+      const px = (tagAtom.x * 0.5 + 0.5) * W;
+      const py = (-tagAtom.y * 0.5 + 0.5) * H;
+      let dx = px - cx;
+      let dy = py - cy;
+      const len = Math.hypot(dx, dy);
+      if (len < 1e-3) { dx = 1; dy = 0; } else { dx /= len; dy /= len; }
+      const ax = px + dx * 28;
+      const ay = py + dy * 28;
+      const lx = dx >= 0 ? ax : ax - t.w;
+      return { t, lx, ly: ay - t.h / 2, hidden: tagAtom.z > 1 };
+    });
+    // tiny 2-pass vertical separation (≥ 38 px when tags share a column) so 4 dihedral labels never overlap
+    for (let pass = 0; pass < 2; pass++) {
+      placed.sort((a, b) => a.ly - b.ly);
+      for (let i = 0; i < placed.length; i++) {
+        for (let j = i + 1; j < placed.length; j++) {
+          const A = placed[i];
+          const B = placed[j];
+          if (Math.abs(A.lx - B.lx) < 140 && B.ly - A.ly < 38) {
+            const push = (38 - (B.ly - A.ly)) / 2;
+            A.ly -= push;
+            B.ly += push;
+          }
+        }
+      }
+    }
+    // keep every tag inside the free 3D zone between the story card and the right dock
+    const cardRight = document.querySelector('.story-card')?.getBoundingClientRect().right ?? 0;
+    const dock = document.querySelector('.dock-right');
+    const dockLeft = dock && dock.childElementCount > 0 ? dock.getBoundingClientRect().left : W;
+    for (const p of placed) {
+      const lx = Math.min(Math.max(p.lx, cardRight + 6), Math.max(cardRight + 6, dockLeft - 6 - p.t.w));
+      p.t.el.hidden = p.hidden;
+      p.t.el.style.transform = `translate3d(${Math.round(lx)}px, ${Math.round(p.ly)}px, 0)`;
+    }
+  };
 
   const disposeMonitor = (ctx: AppContext): void => {
     rig.picker.setCustomAtomPicker(null, null);
     potPlot?.dispose();
     potPlot = null;
+    potKind = null;
+    labelsLayer?.remove();
+    labelsLayer = null;
+    atomTags = [];
     if (monitorEl) {
       monitorEl.remove();
       monitorEl = null;
@@ -198,6 +353,11 @@ export function createChapter02(rig: SharedRig): ChapterDef {
     topoGroup.add(topoSticks.group, outlineGroup);
     ctx.space.stageGroup.add(topoGroup);
 
+    labelsLayer = document.createElement('div');
+    labelsLayer.className = 'atom-labels-layer';
+    labelsLayer.setAttribute('aria-hidden', 'true');
+    document.body.append(labelsLayer);
+
     // Mount sleek Monitor topol.top inside rightSlot
     monitorEl = document.createElement('div');
     monitorEl.className = 'topo-monitor glass';
@@ -280,6 +440,7 @@ export function createChapter02(rig: SharedRig): ChapterDef {
 
       // Draw completed geometric outline!
       let geomLabel = '';
+      let measurement: PotentialOverride = { value: null };
       if (req > 0 && selectedAtoms.length === req) {
         if (activeKey === 'atoms') {
           const p = atomVec(selectedAtoms[0]);
@@ -297,6 +458,9 @@ export function createChapter02(rig: SharedRig): ChapterDef {
           outlineGroup.add(createDashedLine(p1, p2, 0xf47230, 0.34, 0.65, 0.12));
           const dA = p1.distanceTo(p2) / SCALE;
           geomLabel = `Legame ${jz4.atoms[selectedAtoms[0]].name}–${jz4.atoms[selectedAtoms[1]].name} · r = ${dA.toFixed(2)} Å`;
+          const [u, v] = selectedAtoms;
+          const b = jz4.bonds.find((x) => (x.a[0] === u && x.a[1] === v) || (x.a[0] === v && x.a[1] === u));
+          measurement = { value: dA * 0.1, r0: b?.r0, k: b?.k };
         } else if (activeKey === 'angles') {
           const arc = createAngleArc(
             atomVec(selectedAtoms[0]),
@@ -306,6 +470,11 @@ export function createChapter02(rig: SharedRig): ChapterDef {
           );
           outlineGroup.add(arc.group);
           geomLabel = `Angolo ${selectedAtoms.map((i) => jz4.atoms[i].name).join('–')} · θ = ${arc.angleDeg.toFixed(1)}°`;
+          const [u, c, v] = selectedAtoms;
+          const ang = jz4.angles.find(
+            (x) => x.a[1] === c && ((x.a[0] === u && x.a[2] === v) || (x.a[0] === v && x.a[2] === u)),
+          );
+          measurement = { value: arc.angleDeg, theta0: ang?.theta0, k: ang?.k };
         } else if (activeKey === 'dihedrals') {
           const dih = createDihedralVisual(
             atomVec(selectedAtoms[0]),
@@ -316,12 +485,21 @@ export function createChapter02(rig: SharedRig): ChapterDef {
           );
           outlineGroup.add(dih.group);
           geomLabel = `Diedro ${selectedAtoms.map((i) => jz4.atoms[i].name).join('–')} · φ = ${dih.dihedralDeg.toFixed(1)}°`;
+          const [a, b, c, d] = selectedAtoms;
+          const exact = jz4.dihedrals.find(
+            (x) =>
+              (x.a[0] === a && x.a[1] === b && x.a[2] === c && x.a[3] === d) ||
+              (x.a[0] === d && x.a[1] === c && x.a[2] === b && x.a[3] === a),
+          );
+          const dd = exact ?? jz4.dihedrals.find((x) => (x.a[1] === b && x.a[2] === c) || (x.a[1] === c && x.a[2] === b));
+          measurement = { value: dih.dihedralDeg, kd: dd?.kd, pn: dd?.pn, phase: dd?.phase };
         } else if (activeKey === 'pairs') {
           const p1 = atomVec(selectedAtoms[0]);
           const p2 = atomVec(selectedAtoms[1]);
           outlineGroup.add(createDashedLine(p1, p2, 0x00b894, 0.24, 0.55, 0.35));
           const dA = p1.distanceTo(p2) / SCALE;
           geomLabel = `Coppia 1–4 ${jz4.atoms[selectedAtoms[0]].name}···${jz4.atoms[selectedAtoms[1]].name} · d = ${dA.toFixed(2)} Å`;
+          measurement = { value: dA * 0.1 };
         }
       }
 
@@ -341,23 +519,33 @@ export function createChapter02(rig: SharedRig): ChapterDef {
         readoutPre.textContent = matchDirectiveEntry(activeKey, selectedAtoms) ?? sec?.snippet ?? '';
       }
 
-      // Sync small 3B1B potential curve in mathSlot for bond / angle / dihedral / pairs
-      ctx.hud.mathSlot.replaceChildren();
-      potPlot?.dispose();
-      potPlot = null;
-      if (activeKey === 'bonds' || activeKey === 'angles' || activeKey === 'dihedrals' || activeKey === 'pairs') {
-        potPlot = createPotentialPlot(ctx.hud.mathSlot, { height: 144 });
-        const kind =
-          activeKey === 'bonds'
-            ? 'bond'
-            : activeKey === 'angles'
-              ? 'angle'
-              : activeKey === 'dihedrals'
-                ? 'dihedral'
-                : 'lj';
-        potPlot.setKind(kind);
-        potPlot.setBead(0.5);
+      // Sync the 3B1B potential curve in mathSlot: the bead sits on the EXACT measured r / θ / φ (never oscillates)
+      const kind: PotentialKind | null =
+        activeKey === 'bonds'
+          ? 'bond'
+          : activeKey === 'angles'
+            ? 'angle'
+            : activeKey === 'dihedrals'
+              ? 'dihedral'
+              : activeKey === 'pairs'
+                ? 'lj'
+                : null;
+      if (kind === null) {
+        potPlot?.dispose();
+        potPlot = null;
+        potKind = null;
+        ctx.hud.mathSlot.replaceChildren();
+      } else {
+        if (!potPlot) potPlot = createPotentialPlot(ctx.hud.mathSlot, { height: 176 });
+        if (potKind !== kind) {
+          potPlot.setKind(kind);
+          potKind = kind;
+        }
+        potPlot.setMeasurement(req > 0 && selectedAtoms.length === req ? measurement : { value: null });
       }
+
+      rebuildAtomTags();
+      layoutAtomTags(ctx);
     };
 
     const selectDirective = (key: TopolSectionKey, prefillCanon = false): void => {
@@ -477,62 +665,61 @@ export function createChapter02(rig: SharedRig): ChapterDef {
       ctx.setPlayPauseHandler(null);
       rig.setStandard3htb(true);
     },
-    update: (dt, elapsed) => {
-      if (hMesh && hSpawnT < 1.2) {
-        hSpawnT = Math.min(1.2, hSpawnT + dt * 0.55);
-        const nH = htb3.hydrogens.length;
+    update: (dt, _elapsed, ctx) => {
+      if (hMesh && hBondMesh && hSpawnT < H_SPAWN_END) {
+        // residue-by-residue wave: hydrogens are stored in residue order
+        hSpawnT = Math.min(H_SPAWN_END, hSpawnT + dt * 0.55);
         for (let i = 0; i < nH; i++) {
           const delay = (i / nH) * 0.65;
           const p = Math.max(0, Math.min(1, (hSpawnT - delay) / 0.35));
-          const ease = 1 - Math.pow(1 - p, 3);
-          const [x, y, z] = htb3.hydrogens[i];
-          hDummy.position.set(x, y, z);
-          hDummy.scale.setScalar(Math.max(0.001, ease));
-          hDummy.updateMatrix();
-          hMesh.setMatrixAt(i, hDummy.matrix);
+          writeHydrogen(i, 1 - Math.pow(1 - p, 3));
         }
         hMesh.instanceMatrix.needsUpdate = true;
+        hBondMesh.instanceMatrix.needsUpdate = true;
       }
       if (topoGroup && autoSpin) {
         topoGroup.rotation.y += dt * 0.32;
       }
-      if (potPlot) {
-        potPlot.setBead(0.5 + 0.34 * Math.sin(elapsed * 1.6));
-      }
+      if (atomTags.length > 0) layoutAtomTags(ctx);
     },
     beats: [
       {
         id: 'pdb2gmx',
         title: 'pdb2gmx: da coordinate a modello fisico',
-        subtitle: '1 300 → 2 614 atomi (+1 314 idrogeni) · carica netta +6 e',
+        subtitle: '1 300 atomi pesanti → 2 614 atomi totali (+1 314 idrogeni) · carica netta +6 e',
         bodyHtml:
-          '<p><code>gmx pdb2gmx</code> ricostruisce tutti gli <strong>idrogeni</strong> (sfere ciano), assegna tipi ' +
-          'atomici, masse e cariche di <strong>amber99sb-ildn</strong>, e genera <code>topol.top</code> e <code>posre.itp</code>.</p>' +
+          '<p><code>gmx pdb2gmx</code> ricostruisce tutti gli <strong>idrogeni</strong> (sfere bianco-ciano) e i relativi ' +
+          '<strong>nuovi legami covalenti X–H</strong> (bastoncini ciano) sugli amminoacidi della proteina, assegna tipi atomici, ' +
+          'masse e cariche di <strong>amber99sb-ildn</strong>, e genera <code>topol.top</code> e <code>posre.itp</code>.</p>' +
           '<p><strong>Regola d\'oro:</strong> campo di forze proteico e modello d\'acqua (<code>tip3p</code>) vanno sempre ' +
           'scelti in coppia.</p>',
         presenterNote:
           'Ricordare la carica netta +6 e: dovremo neutralizzarla alla pagina 04 prima di applicare l\'elettrostatica PME.',
         bombinaCmd:
           'gmx pdb2gmx -f protein.pdb \\\n            -o protein_processed.gro \\\n            -p topol.top \\\n            -i posre.itp \\\n            -ff amber99sb-ildn \\\n            -water tip3p',
-        camera: pose([-46, 12, 54]),
+        camera: pose([-26, 10, 34], [0, 0, 0], 42),
         onEnter: (ctx) => {
           disposeMonitor(ctx);
           disposeGro();
-          rig.setStandard3htb(true, { showPanel: true, showSeq: true });
-          rig.viewer.setSurfaceVisible(false);
-          rig.viewer.setPocketVisible(false);
+          // amino-acid sticks replace the cartoon/surface so every new X–H bond is visible
+          rig.setStandard3htb(false, { showPanel: false, showSeq: false });
           mountHydrogens(ctx);
           ctx.hud.controlsSlot.replaceChildren();
           const row = createBtnRow(ctx.hud.controlsSlot);
           createActionBtn(
             row,
-            'Riproduci aggiunta idrogeni (+1 314 H)',
+            'Riproduci aggiunta idrogeni (+1 313 H)',
             () => {
               hSpawnT = 0;
               ctx.audio.playChordSuccess();
             },
             'accent',
           );
+          createActionBtn(row, 'Zoom su Gln102 (vista legami X–H)', () => {
+            const [gx, gy, gz] = glnCa;
+            ctx.audio.playClick();
+            ctx.flyTo(pose([gx + 6, gy + 3, gz + 7], [gx, gy, gz], 36));
+          });
           createCallout(
             ctx.hud.controlsSlot,
             'Output atteso: <strong>163 residui · 2 614 atomi · 7 252 diedri · carica +6,000 e</strong>.',

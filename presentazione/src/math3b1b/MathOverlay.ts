@@ -65,6 +65,8 @@ export interface FormulaTerm {
   tex: string;
   color: string;
   operatorBefore?: string;
+  /** Full display-mode KaTeX formula shown above the description when the term is selected. */
+  formulaTex?: string;
   description?: string;
 }
 
@@ -121,10 +123,14 @@ export function mountInteractiveFormula(
 
   const desc = el('div', 'math-desc');
   desc.setAttribute('aria-live', 'polite');
+  const head = el('div', 'math-desc-head');
   const dot = el('span', 'math-desc-dot');
   const label = el('strong', 'math-desc-label');
-  const text = el('span', 'math-desc-text');
-  desc.append(dot, label, text);
+  head.append(dot, label);
+  const formulaEl = el('div', 'math-desc-formula');
+  formulaEl.hidden = true;
+  const text = el('p', 'math-desc-text');
+  desc.append(head, formulaEl, text);
 
   card.append(row, desc);
   container.append(card);
@@ -140,6 +146,15 @@ export function mountInteractiveFormula(
       card.style.setProperty('--math-accent', term.color);
       label.textContent = term.label;
       text.textContent = term.description ?? '';
+    }
+    head.hidden = !term;
+    if (term?.formulaTex) {
+      formulaEl.innerHTML = renderTex(term.formulaTex, true);
+      formulaEl.hidden = false;
+      replayClass(formulaEl, 'math-reveal');
+    } else {
+      formulaEl.replaceChildren();
+      formulaEl.hidden = true;
     }
     replayClass(desc, 'swap');
   };

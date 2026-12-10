@@ -416,22 +416,79 @@ const KINDS: Record<PotentialKind, KindSpec> = {
     xr: [0.2, 1.5], yr: [-720, 720], bead: [0.24, 1.4], fn: (r) => 138.935 / r },
 };
 
+/** Exact geometry measured on the 3D molecule (Ch 02 `topol.top` monitor) plus the matched force-field parameters. */
+export interface PotentialOverride {
+  /** Actual measured physical x value (nm for bond/lj, degrees for angle/dihedral); `null` while the tuple is incomplete. */
+  value: number | null;
+  /** nm (bond) */
+  r0?: number;
+  /** degrees (angle) */
+  theta0?: number;
+  /** kJ/(mol·nm²) or kJ/(mol·rad²) */
+  k?: number;
+  /** kJ/mol (dihedral) */
+  kd?: number;
+  /** multiplicity (dihedral) */
+  pn?: number;
+  /** degrees (dihedral) */
+  phase?: number;
+}
+
 export interface PotentialPlotHandle {
   element: HTMLElement;
   setKind(kind: PotentialKind): void;
   setBead(xNorm: number): void;
+  /** Lock the bead to an exact measured value (and real parameters); `null` restores the `setBead` demo mode. */
+  setMeasurement(m: PotentialOverride | null): void;
   dispose(): void;
+}
+
+const fmtNum = (v: number, dec: number): string => v.toFixed(dec).replace('.', ',');
+const wrapDeg = (d: number): number => ((((d + 180) % 360) + 360) % 360) - 180;
+
+/** Spec of `kind` re-fitted around the measured tuple's real force-field parameters. */
+function measuredSpec(kind: PotentialKind, m: PotentialOverride): KindSpec & { eq?: number; note?: string } {
+  const base = KINDS[kind];
+  if (kind === 'bond' && m.r0 !== undefined && m.k !== undefined) {
+    const r0 = m.r0, kb = m.k, fn = (r: number): number => 0.5 * kb * (r - r0) ** 2;
+    return { ...base, dec: 4, xr: [Math.max(0.06, r0 - 0.032), r0 + 0.032], yr: [0, Math.max(20, fn(r0 + 0.025) * 1.1)], fn, eq: r0,
+      note: `r₀ = ${fmtNum(r0, 4)} nm · k_b = ${Math.round(kb).toLocaleString('it-IT')}` };
+  }
+  if (kind === 'angle' && m.theta0 !== undefined && m.k !== undefined) {
+    const t0 = m.theta0, kt = m.k, fn = (t: number): number => 0.5 * kt * ((t - t0) * DEG) ** 2;
+    return { ...base, xr: [t0 - 25, t0 + 25], yr: [0, Math.max(20, fn(t0 + 22) * 1.1)], fn, eq: t0,
+      note: `θ₀ = ${fmtNum(t0, 2)}° · k_θ = ${fmtNum(kt, 1)}` };
+  }
+  if (kind === 'dihedral') {
+    const xTicks = [-180, -120, -60, 0, 60, 120, 180];
+    if (m.kd !== undefined && m.kd > 0 && m.pn) {
+      const kd = m.kd, pn = m.pn, ph = m.phase ?? 0;
+      return { ...base, dec: 1, xr: [-180, 180], xTicks, yr: [0, Math.max(2, kd * 2.2)],
+        fn: (p) => kd * (1 + Math.cos((pn * p - ph) * DEG)), formula: 'V = k_d [1 + cos(nφ − δ)]',
+        note: `k_d = ${fmtNum(kd, 3)} kJ/mol · n = ${pn} · δ = ${fmtNum(ph, 0)}°` };
+    }
+    if (m.kd !== undefined) {
+      return { ...base, dec: 1, xr: [-180, 180], xTicks, yr: [0, 2], fn: () => 0, formula: 'V = k_d [1 + cos(nφ − δ)]',
+        note: 'k_d = 0: nessuna barriera torsionale' };
+    }
+    return { ...base, dec: 1, xTicks };
+  }
+  if (kind === 'lj') return { ...base, xr: [0.22, 0.9] };
+  return base;
 }
 
 export function createPotentialPlot(container: HTMLElement, opts: PlotSize = {}): PotentialPlotHandle {
   let kind: PotentialKind = 'bond', xNorm = 0.5, revealStart = -1;
+  let meas: PotentialOverride | null = null;
   const N = 260;
 
   const paint: Painter = (g, w, h, now) => {
-    const k = KINDS[kind], col = POTENTIAL_COLORS[kind];
+    const spec = meas ? measuredSpec(kind, meas) : null;
+    const k: KindSpec = spec ?? KINDS[kind], col = POTENTIAL_COLORS[kind];
     if (revealStart < 0) revealStart = now;
     const p = clamp((now - revealStart) / 520, 0, 1), ease = 1 - (1 - p) ** 3;
-    const f: Frame = { l: marginL(w), t: isBig(w) ? 38 : 32, r: w - 12, b: marginB(w, h), x0: k.xr[0], x1: k.xr[1], y0: k.yr[0], y1: k.yr[1] };
+    const noteRow = spec?.note ? (isBig(w) ? 18 : 15) : 0;
+    const f: Frame = { l: marginL(w), t: (isBig(w) ? 38 : 32) + noteRow, r: w - 12, b: marginB(w, h), x0: k.xr[0], x1: k.xr[1], y0: k.yr[0], y1: k.yr[1] };
     drawTitle(g, k.title, 12, 9, col);
     g.save(); g.font = plotFont(); g.fillStyle = C.muted; g.textBaseline = 'top';
     g.fillText(k.formula, 14 + g.measureText(k.title).width * 1.12 + 8, 10); g.restore();
@@ -439,7 +496,10 @@ export function createPotentialPlot(container: HTMLElement, opts: PlotSize = {})
 
     const xs: number[] = [], ys: number[] = [];
     for (let i = 0; i <= N; i++) { const x = k.xr[0] + ((k.xr[1] - k.xr[0]) * i) / N; xs.push(x); ys.push(k.fn(x)); }
-    const bx = k.bead[0] + (k.bead[1] - k.bead[0]) * clamp(xNorm, 0, 1);
+    // demo mode: bead driven by setBead(xNorm); measurement mode: bead locked to the exact measured value
+    const measured = meas ? (meas.value === null ? null : kind === 'dihedral' ? wrapDeg(meas.value) : meas.value) : undefined;
+    const bx = measured === undefined ? k.bead[0] + (k.bead[1] - k.bead[0]) * clamp(xNorm, 0, 1) : clamp(measured ?? 0, k.xr[0], k.xr[1]);
+    const showBead = measured !== null;
 
     g.save();
     clipFrame(g, f, f.l + (f.r - f.l) * ease);
@@ -466,9 +526,14 @@ export function createPotentialPlot(container: HTMLElement, opts: PlotSize = {})
     } else {
       tracePath(g, f, xs, ys); glowStroke(g, col, 2.4, 12);
     }
+    if (spec?.eq !== undefined) {
+      const X = sx(f, spec.eq);
+      g.strokeStyle = 'rgba(203, 213, 225, 0.35)'; g.setLineDash([2, 4]); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(X, f.t); g.lineTo(X, f.b); g.stroke(); g.setLineDash([]);
+    }
 
     // bead + drop line
-    const beads: [number, string][] = kind === 'coulomb' ? [[k.fn(bx), C.orange], [-k.fn(bx), C.blue]] : [[k.fn(bx), kind === 'lj' && bx < LJ_S ? C.crimson : col]];
+    const beads: [number, string][] = !showBead ? [] : kind === 'coulomb' ? [[k.fn(bx), C.orange], [-k.fn(bx), C.blue]] : [[k.fn(bx), kind === 'lj' && bx < LJ_S ? C.crimson : col]];
     for (const [v, c] of beads) {
       const X = sx(f, bx), Y = sy(f, clamp(v, k.yr[0], k.yr[1]));
       g.strokeStyle = c; g.globalAlpha = 0.55; g.setLineDash([3, 3]); g.lineWidth = 1;
@@ -478,9 +543,19 @@ export function createPotentialPlot(container: HTMLElement, opts: PlotSize = {})
     g.restore();
 
     if (kind === 'coulomb') drawLegend(g, [{ name: 'stesso segno (repulsione)', color: C.orange }, { name: 'segno opposto (attrazione)', color: C.blue }], f.r - 4, f.b - 26);
-    const xTxt = `${k.sym} = ${bx.toFixed(k.dec)} ${k.unit}`.replace(' °', '°');
-    const vTxt = kind === 'coulomb' ? `V = ±${k.fn(bx).toFixed(1)} kJ/mol` : `V = ${k.fn(bx).toFixed(2)} kJ/mol`;
-    drawReadout(g, [xTxt, vTxt], f.r - 2, f.t + 2, col);
+    if (!showBead) {
+      drawReadout(g, ['Seleziona gli atomi'], f.r - 2, f.t + 2, col);
+    } else {
+      // measured value shown exactly (even when it falls outside the plotted window)
+      const xv = measured ?? bx;
+      const xTxt = `${k.sym} = ${xv.toFixed(k.dec)} ${k.unit}`.replace(' °', '°');
+      const vTxt = kind === 'coulomb' ? `V = ±${k.fn(bx).toFixed(1)} kJ/mol` : `V = ${k.fn(measured ?? bx).toFixed(2)} kJ/mol`;
+      drawReadout(g, [xTxt, vTxt], f.r - 2, f.t + 2, col);
+    }
+    if (spec?.note) {
+      g.save(); g.font = plotFont(); g.fillStyle = 'rgba(203, 213, 225, 0.82)'; g.textAlign = 'left'; g.textBaseline = 'top';
+      g.fillText(spec.note, 14, isBig(w) ? 31 : 26); g.restore();
+    }
     return p < 1;
   };
 
@@ -489,6 +564,7 @@ export function createPotentialPlot(container: HTMLElement, opts: PlotSize = {})
     element: s.element,
     setKind(next) { if (next !== kind) { kind = next; revealStart = -1; s.request(); } },
     setBead(x) { xNorm = x; s.request(); },
+    setMeasurement(m) { meas = m; s.request(); },
     dispose: s.dispose,
   };
 }

@@ -96,7 +96,8 @@ const FF_TERMS: FormulaTerm[] = [
     label: 'Legami',
     tex: 'V_{\\text{leg}}',
     color: POTENTIAL_COLORS.bond,
-    description: '½ k_b (r − r₀)² — molle armoniche lungo i legami covalenti (C12–C13).',
+    formulaTex: 'V_{\\text{leg}}(r) = \\frac{1}{2}\\,k_b\\,(r - r_0)^2',
+    description: 'Molle armoniche lungo i legami covalenti (es. C12–C13): anche piccole deviazioni da r₀ costano molta energia.',
   },
   {
     id: 'angle',
@@ -104,7 +105,8 @@ const FF_TERMS: FormulaTerm[] = [
     tex: 'V_{\\text{ang}}',
     color: POTENTIAL_COLORS.angle,
     operatorBefore: '+',
-    description: '½ k_θ (θ − θ₀)² — molle angolari tra tre atomi consecutivi (C12–C13–C14).',
+    formulaTex: 'V_{\\text{ang}}(\\theta) = \\frac{1}{2}\\,k_\\theta\\,(\\theta - \\theta_0)^2',
+    description: 'Molle angolari tra tre atomi consecutivi (es. C12–C13–C14): mantengono la geometria di valenza attorno a θ₀.',
   },
   {
     id: 'dihedral',
@@ -112,7 +114,8 @@ const FF_TERMS: FormulaTerm[] = [
     tex: 'V_{\\text{died}}',
     color: POTENTIAL_COLORS.dihedral,
     operatorBefore: '+',
-    description: 'k_φ/2 · [1 + cos(nφ − δ)] — barriere torsionali periodiche attorno a C13–C14.',
+    formulaTex: 'V_{\\text{died}}(\\phi) = \\frac{k_\\phi}{2}\\,[1 + \\cos(n\\phi - \\delta)]',
+    description: 'Barriere torsionali periodiche attorno al legame centrale (es. C13–C14): governano le rotazioni conformazionali.',
   },
   {
     id: 'lj',
@@ -120,7 +123,8 @@ const FF_TERMS: FormulaTerm[] = [
     tex: 'V_{\\text{LJ}}',
     color: POTENTIAL_COLORS.lj,
     operatorBefore: '+',
-    description: '4ε[(σ/r)¹² − (σ/r)⁶] — attrazione dispersiva e muro repulsivo r⁻¹² al contatto.',
+    formulaTex: 'V_{\\text{LJ}}(r) = 4\\varepsilon\\!\\left[\\left(\\frac{\\sigma}{r}\\right)^{12} - \\left(\\frac{\\sigma}{r}\\right)^{6}\\right]',
+    description: 'Attrazione dispersiva a medio raggio (r⁻⁶) e muro repulsivo sterico al contatto ravvicinato (r⁻¹²).',
   },
   {
     id: 'coulomb',
@@ -128,7 +132,8 @@ const FF_TERMS: FormulaTerm[] = [
     tex: 'V_{\\text{Coul}}',
     color: POTENTIAL_COLORS.coulomb,
     operatorBefore: '+',
-    description: 'qᵢqⱼ / (4πε₀ rᵢⱼ) — elettrostatica tra cariche parziali (OAB −0,50 / H11 +0,42).',
+    formulaTex: 'V_{\\text{Coul}}(r) = \\frac{q_i q_j}{4\\pi\\varepsilon_0\\,r_{ij}}',
+    description: 'Interazione elettrostatica tra cariche parziali (es. dipolo OAB −0,50 e / H11 +0,42 e sul gruppo –OH).',
   },
 ];
 

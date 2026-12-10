@@ -1368,8 +1368,9 @@ body.lecture-mode .seq-title {
 
 .math-desc {
   display: flex;
-  align-items: baseline;
-  gap: 7px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
   margin-top: 0.6em;
   padding-top: 0.5em;
   border-top: 1px solid rgba(145, 185, 255, 0.14);
@@ -1399,6 +1400,36 @@ body.lecture-mode .seq-title {
 .math-desc-label {
   flex: none;
   color: #fff;
+}
+
+.math-desc-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.math-desc-head[hidden],
+.math-desc-formula[hidden] {
+  display: none;
+}
+
+.math-desc-formula {
+  margin: 0.35em 0 0.25em;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  color: #f1f5ff;
+  font-size: 1.12em;
+}
+
+.math-desc-formula .katex-display {
+  margin: 0.15em 0;
+  font-size: 1.04em;
+}
+
+.math-desc-text {
+  margin: 0;
+  line-height: 1.45;
 }
 
 .math-metric {
@@ -2637,4 +2668,111 @@ body.lecture-mode .ctrl-btn.ctrl-violet[aria-pressed='true'] {
 .state-dot.warn {
   background: #f2c14e;
   box-shadow: 0 0 6px rgba(242, 193, 78, 0.8);
+}
+
+/* ================================================================ M10 · Ch 02 floating 3D atom tags */
+.atom-labels-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9; /* just under the HUD (z 10): panels and the story card always stay readable above the tags */
+  overflow: hidden;
+}
+
+.atom-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 4px 8px;
+  border-radius: 9px;
+  background: rgba(6, 12, 26, 0.88);
+  border: 1px solid rgba(95, 227, 255, 0.55);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 10px rgba(95, 227, 255, 0.18);
+  color: #eef6ff;
+  font: 500 12px/1.3 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.atom-tag[hidden] {
+  display: none;
+}
+
+.atom-tag-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.atom-tag-idx {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(95, 227, 255, 0.22);
+  border: 1px solid rgba(95, 227, 255, 0.65);
+  font-size: 10px;
+  font-weight: 700;
+  color: #bff4ff;
+}
+
+.atom-tag-name {
+  font-size: 13px;
+  color: #ffffff;
+}
+
+.atom-tag-type {
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(167, 139, 250, 0.2);
+  color: #d9c9ff;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.atom-tag-meta {
+  margin-top: 1px;
+  color: #b8c7e4;
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+}
+
+body.lecture-mode .atom-tag {
+  font-size: 14px;
+  background: rgba(3, 7, 18, 0.95);
+  border-color: rgba(95, 227, 255, 0.85);
+}
+
+body.lecture-mode .atom-tag-name {
+  font-size: 15px;
+}
+
+body.lecture-mode .atom-tag-meta {
+  font-size: 13.5px;
+  color: #e2ebfb;
+}
+
+/* ================================================================ M10 · Ch 03 GAFF2 atom-type legend */
+.gaff-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 0.45em;
+}
+
+.gaff-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.gaff-legend i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.15);
 }

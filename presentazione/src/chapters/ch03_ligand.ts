@@ -1,6 +1,6 @@
 /**
  * Chapter 03 — Fucina del Ligando (JZ4):
- *   Beat 1: Open Babel hydrogen addition (10 -> 22 atoms) + AM1-BCC electrostatic charge painting
+ *   Beat 1: Open Babel hydrogen addition (10 -> 22 atoms) + GAFF2 atom-type colouring (AM1-BCC charges on hover)
  *   Beat 2: Interactive `topol.top` Include-Order & `at.num` Diagnostics Console (rightSlot)
  *   Beat 3: Merging complex.gro (2614 + 22 = 2636 atoms) & grompp consistency verification
  */
@@ -31,6 +31,15 @@ export function createChapter03(rig: SharedRig): ChapterDef {
     coords[i * 3 + 1] = a.local[1] * SCALE;
     coords[i * 3 + 2] = a.local[2] * SCALE;
   });
+
+  // Parent heavy atom of every hydrogen (its single bond partner): H atoms grow out of it when added
+  const hParentIdx = new Int32Array(nAtoms).fill(-1);
+  for (const b of jz4.bonds) {
+    const [u, v] = b.a;
+    if (jz4.atoms[u].elem === 'H' && jz4.atoms[v].elem !== 'H') hParentIdx[u] = v;
+    else if (jz4.atoms[v].elem === 'H' && jz4.atoms[u].elem !== 'H') hParentIdx[v] = u;
+  }
+  const animCoords = new Float32Array(coords);
 
   const iOAB = jz4.atoms.findIndex((a) => a.name === 'OAB');
   const iH11 = jz4.atoms.findIndex((a) => a.name === 'H11');
@@ -63,20 +72,25 @@ export function createChapter03(rig: SharedRig): ChapterDef {
     ctx.hud.mathSlot.replaceChildren();
   };
 
-  const chargeColor = (q: number): THREE.Color => {
-    // Map partial charge in [-0.55, +0.45] to crimson (negative) <-> slate (neutral) <-> cyan-blue (positive)
-    const c = new THREE.Color();
-    if (q < -0.05) {
-      const t = Math.min(1, Math.abs(q) / 0.52);
-      c.setRGB(0.45 + 0.50 * t, 0.45 - 0.25 * t, 0.55 - 0.30 * t);
-    } else if (q > 0.05) {
-      const t = Math.min(1, q / 0.44);
-      c.setRGB(0.45 - 0.25 * t, 0.52 + 0.36 * t, 0.62 + 0.36 * t);
-    } else {
-      c.setHex(0x64748b);
-    }
-    return c;
+  /** GAFF2 atom-type palette, drawn entirely from the presentation's existing colours. */
+  const GAFF2_TYPE_COLOR: Record<string, { hex: number; css: string; label: string }> = {
+    c3: { hex: 0x94a3b8, css: '#94a3b8', label: 'c3 (C alifatico sp³)' },
+    ca: { hex: 0xff7ab6, css: '#ff7ab6', label: 'ca (C aromatico sp²)' },
+    oh: { hex: 0xec4647, css: '#ec4647', label: 'oh (O ossidrilico)' },
+    hc: { hex: 0xf2c14e, css: '#f2c14e', label: 'hc (H su C alifatico)' },
+    ha: { hex: 0xc38bff, css: '#c38bff', label: 'ha (H su C aromatico)' },
+    ho: { hex: 0x5fe3ff, css: '#5fe3ff', label: 'ho (H ossidrilico)' },
   };
+  const GAFF2_STATUS_HTML =
+    '<strong>Colorazione per tipo atomico GAFF2</strong> (cariche AM1-BCC al passaggio del mouse · carica netta 0,000 e):' +
+    '<div class="gaff-legend">' +
+    '<span><i style="background:#94a3b8"></i><code>c3</code> C alifatico</span>' +
+    '<span><i style="background:#ff7ab6"></i><code>ca</code> C aromatico</span>' +
+    '<span><i style="background:#ec4647"></i><code>oh</code> O fenolico (−0,50 e)</span>' +
+    '<span><i style="background:#f2c14e"></i><code>hc</code> H alifatico</span>' +
+    '<span><i style="background:#c38bff"></i><code>ha</code> H aromatico</span>' +
+    '<span><i style="background:#5fe3ff"></i><code>ho</code> H fenolico (+0,42 e)</span>' +
+    '</div>';
 
   const applyColors = (forceErr = false): void => {
     if (!sticks) return;
@@ -84,7 +98,7 @@ export function createChapter03(rig: SharedRig): ChapterDef {
       if (forceErr) {
         sticks!.setAtomColor(i, new THREE.Color(0xec4647));
       } else if (colorByCharge) {
-        sticks!.setAtomColor(i, chargeColor(a.charge));
+        sticks!.setAtomColor(i, new THREE.Color(GAFF2_TYPE_COLOR[a.type]?.hex ?? elemColor(a.elem)));
       } else if (a.elem === 'H') {
         sticks!.setAtomColor(i, new THREE.Color(0xf7d070));
       } else if (a.elem === 'C') {
@@ -98,16 +112,23 @@ export function createChapter03(rig: SharedRig): ChapterDef {
   const syncHydrogenVisibility = (val: number): void => {
     if (!sticks) return;
     const clamped = Math.max(0, Math.min(1, val));
+    // Hydrogens slide out of their parent heavy atom: with H off every C–H / O–H bond collapses to zero
+    // length, while the heavy C–C / C–O skeleton of the 10-atom crystal ligand stays fully visible.
+    animCoords.set(coords);
     jz4.atoms.forEach((a, i) => {
       if (a.elem === 'H') {
+        const p = hParentIdx[i];
+        if (p >= 0) {
+          for (let d = 0; d < 3; d++) {
+            animCoords[i * 3 + d] = coords[p * 3 + d] + (coords[i * 3 + d] - coords[p * 3 + d]) * clamped;
+          }
+        }
         sticks!.setAtomScale(i, clamped < 0.02 ? 0.001 : 0.86 * clamped);
       } else {
         sticks!.setAtomScale(i, 1.08);
       }
     });
-    // Also hide C-H / O-H bonds cleanly when hydrogens are hidden by updating positions/scales
-    // Note: StickAssembly bonds stay subtle; we simply keep atom scale crisp and swap bond visibility
-    sticks.bondMesh.visible = clamped > 0.15;
+    sticks.updatePositions(animCoords);
   };
 
   const mountForgeMolecule = (ctx: AppContext, withHydrogens: boolean): void => {
@@ -208,20 +229,25 @@ export function createChapter03(rig: SharedRig): ChapterDef {
             },
             'accent',
           );
-          createToggleBtn(row, 'Cariche AM1-BCC', false, (on) => {
-            colorByCharge = on;
-            if (on && hTarget < 1) {
-              hTarget = 1;
-              btnH.setActive(true);
-            }
-            applyColors();
-            ctx.audio.playClick();
-            if (on) {
+          createToggleBtn(
+            row,
+            'Tipi GAFF2 e cariche AM1-BCC',
+            false,
+            (on) => {
+              colorByCharge = on;
+              if (on && hTarget < 1) {
+                hTarget = 1;
+                btnH.setActive(true);
+              }
+              applyColors();
+              ctx.audio.playClick();
               status.className = 'ctrl-callout tone-ok';
-              status.innerHTML =
-                'Dipolo polare <code>–OH</code>: <strong>OAB = −0,50 e</strong> (rosso) · <strong>H11 = +0,42 e</strong> (ciano) · carica netta 0,000 e.';
-            }
-          });
+              status.innerHTML = on
+                ? GAFF2_STATUS_HTML
+                : '<strong>22 atomi completi!</strong> 10 pesanti + 12 H (oro) pronti per <code>acpype -a gaff2 -c bcc</code>.';
+            },
+            'accent',
+          );
           ctx.setPlayPauseHandler(() => {
             autoSpin = !autoSpin;
             ctx.audio.playClick();
