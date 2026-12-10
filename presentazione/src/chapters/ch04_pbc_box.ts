@@ -5,12 +5,28 @@
  *
  *   Beat 1: Cube (484 nm³) <-> Rhombic Dodecahedron (342 nm³, -29%) interactive holographic morph
  *   Beat 2: Connected 3×3×1 holographic PBC lattice, Minimum Image particle wrapping,
- *           cutoff sphere illuminating complementary opposite-side atoms, and `-d` crystal-trap slider
- *   Beat 3: Real 10,226 translucent TIP3P waters + interactive `genion` (31 Na+ & 37 Cl-, +6 -> 0 e)
+ *           fixed-radius cutoff sphere (emerald) whose cap crossing into the next cell (pink)
+ *           re-enters on the complementary side (emerald), and `-d` crystal-trap slider
+ *   Beat 3: Empty dodecahedron -> `gmx solvate` (10 226 TIP3P waters, flush with the GROMACS
+ *           rhombic dodecahedron faces) -> `gmx genion` (31 Na+ & 37 Cl-, +6 -> 0 e)
  */
 import * as THREE from 'three';
 import type { AppContext, ChapterDef } from '../engine/StoryEngine';
 import { createDashedLine, disposeObject } from '../mol/primitives';
+
+/** Dispose meshes AND line / point primitives (disposeObject only visits THREE.Mesh). */
+function disposeDeep(obj: THREE.Object3D): void {
+  obj.removeFromParent();
+  disposeObject(obj);
+  obj.traverse((o) => {
+    if (o instanceof THREE.Line || o instanceof THREE.Points) {
+      o.geometry.dispose();
+      const m = o.material;
+      if (Array.isArray(m)) m.forEach((x) => x.dispose());
+      else m.dispose();
+    }
+  });
+}
 import { createMetricCounter } from '../math3b1b/MathOverlay';
 type MetricCounterHandle = ReturnType<typeof createMetricCounter>;
 import {
@@ -169,9 +185,13 @@ interface HoloRoomHandle {
 function createHologramRoom(): HoloRoomHandle {
   const group = new THREE.Group();
   const FLOOR_Y = -27;
+  // Chamber tall enough that an orbit straight above the boxes (camera y ≤ ~82) stays inside it:
+  // the opaque ceiling sits at y = +113 and is front-facing downward only (culled if ever seen from above).
+  const ROOM_R = 108;
+  const ROOM_H = 140;
 
   // Curved dark-titanium circular chamber wall
-  const wallGeo = new THREE.CylinderGeometry(96, 96, 78, 56, 1, true);
+  const wallGeo = new THREE.CylinderGeometry(ROOM_R, ROOM_R, ROOM_H, 56, 1, true);
   const wallMat = new THREE.MeshStandardMaterial({
     color: 0x0b1526,
     roughness: 0.72,
@@ -179,13 +199,13 @@ function createHologramRoom(): HoloRoomHandle {
     side: THREE.BackSide,
   });
   const wall = new THREE.Mesh(wallGeo, wallMat);
-  wall.position.y = FLOOR_Y + 39;
+  wall.position.y = FLOOR_Y + ROOM_H / 2;
   group.add(wall);
 
   // Subtle horizontal glowing datum rings on the chamber wall
-  for (const [ry, op] of [[FLOOR_Y + 6, 0.35], [FLOOR_Y + 26, 0.22], [FLOOR_Y + 52, 0.25]]) {
+  for (const [ry, op] of [[FLOOR_Y + 6, 0.35], [FLOOR_Y + 34, 0.22], [FLOOR_Y + 66, 0.25], [FLOOR_Y + 98, 0.18]]) {
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(95.2, 0.22, 8, 96),
+      new THREE.TorusGeometry(107.2, 0.22, 8, 96),
       new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: op }),
     );
     ring.rotation.x = Math.PI / 2;
@@ -194,19 +214,19 @@ function createHologramRoom(): HoloRoomHandle {
   }
 
   // 16 vertical architectural chamber ribs around perimeter
-  const ribGeo = new THREE.BoxGeometry(1.1, 76, 2.2);
+  const ribGeo = new THREE.BoxGeometry(1.1, ROOM_H - 2, 2.2);
   const ribMat = new THREE.MeshStandardMaterial({ color: 0x16243d, roughness: 0.55, metalness: 0.65 });
   for (let i = 0; i < 16; i++) {
     const ang = (i / 16) * Math.PI * 2;
     const rib = new THREE.Mesh(ribGeo, ribMat);
-    rib.position.set(Math.cos(ang) * 94.5, FLOOR_Y + 38, Math.sin(ang) * 94.5);
+    rib.position.set(Math.cos(ang) * 106.5, FLOOR_Y + (ROOM_H - 2) / 2, Math.sin(ang) * 106.5);
     rib.rotation.y = -ang;
     group.add(rib);
   }
 
   // Circular lab floor + subtle ceiling cap
   const floor = new THREE.Mesh(
-    new THREE.CircleGeometry(96, 64),
+    new THREE.CircleGeometry(ROOM_R, 64),
     new THREE.MeshStandardMaterial({ color: 0x08101e, roughness: 0.8, metalness: 0.45 }),
   );
   floor.rotation.x = -Math.PI / 2;
@@ -214,11 +234,11 @@ function createHologramRoom(): HoloRoomHandle {
   group.add(floor);
 
   const ceiling = new THREE.Mesh(
-    new THREE.CircleGeometry(96, 48),
-    new THREE.MeshBasicMaterial({ color: 0x050a14, side: THREE.DoubleSide }),
+    new THREE.CircleGeometry(ROOM_R, 48),
+    new THREE.MeshBasicMaterial({ color: 0x050a14, side: THREE.FrontSide }),
   );
-  ceiling.rotation.x = Math.PI / 2;
-  ceiling.position.y = FLOOR_Y + 78;
+  ceiling.rotation.x = Math.PI / 2; // front normal points −Y: visible from inside, culled from above
+  ceiling.position.y = FLOOR_Y + ROOM_H;
   group.add(ceiling);
 
   // Concentric telemetry rings on floor around central emitter
@@ -346,6 +366,43 @@ export function createChapter04(rig: SharedRig): ChapterDef {
   const HOLO_SCALE = 0.46; // maps 78.5 Å dodecahedron (~36 units) cleanly inside the hologram beam!
   const BOX_D = boxInfo.boxVectorsA[0] * HOLO_SCALE;
 
+  // Beat 2 · fixed physical cutoff (r_taglio = 1,0 nm), independent of the -d box size
+  const PBC_R_CUT = 6.2;
+  const PBC_WALL_INSET = 2.0; // reference atom → right (+X) face of the primary cell
+  const PBC_NEIGHBOR_INSET = 1.8; // complementary atom → left (−X) face; 2,0 + 1,8 = 3,8 < 6,2: always inside the cutoff
+  const CAP_ALPHA = Math.acos(PBC_WALL_INSET / PBC_R_CUT); // polar half-angle of the cap beyond the wall
+  const CAP_RING_R = Math.sqrt(PBC_R_CUT * PBC_R_CUT - PBC_WALL_INSET * PBC_WALL_INSET);
+  const CUT_Y = 2.2;
+  const CUT_Z = 2.0;
+
+  // Beat 3 · centre of the GROMACS rhombic dodecahedron in the water frame. GROMACS' xy-square
+  // dodecahedron has face normals ±x, ±y, (±½, ±½, √½): the mid-range of the solvent along each normal,
+  // solved in least squares (NᵀN = 2·I), gives the box centre — every water and ion then sits flush
+  // inside the 12 rhombic faces (worst overhang 0,04 Å, i.e. the oxygen-wrapping tolerance).
+  const boxCentre = ((): THREE.Vector3 => {
+    const normals = [
+      [1, 0, 0], [0, 1, 0],
+      [0.5, 0.5, Math.SQRT1_2], [0.5, -0.5, Math.SQRT1_2], [-0.5, 0.5, Math.SQRT1_2], [-0.5, -0.5, Math.SQRT1_2],
+    ];
+    const c = new THREE.Vector3();
+    for (const [nx, ny, nz] of normals) {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (const arr of [waterOw, naIons, clIons]) {
+        for (let i = 0; i + 2 < arr.length; i += 3) {
+          const d = arr[i] * nx + arr[i + 1] * ny + arr[i + 2] * nz;
+          if (d < lo) lo = d;
+          if (d > hi) hi = d;
+        }
+      }
+      const mid = (lo + hi) / 2;
+      c.x += (nx * mid) / 2;
+      c.y += (ny * mid) / 2;
+      c.z += (nz * mid) / 2;
+    }
+    return c;
+  })();
+
   let room: HoloRoomHandle | null = null;
   let beatGroup: THREE.Group | null = null;
 
@@ -362,6 +419,18 @@ export function createChapter04(rig: SharedRig): ChapterDef {
   let pbcParticles: THREE.Mesh[] = [];
   let pbcGhosts: THREE.Mesh[] = [];
   let cutoffGroup: THREE.Group | null = null;
+  let cutParts: {
+    mainCap: THREE.Group;
+    overflowCap: THREE.Group;
+    overflowRing: THREE.Mesh;
+    compCap: THREE.Group;
+    compRing: THREE.Mesh;
+    bAtom: THREE.Mesh;
+    imgAtom: THREE.Mesh;
+    oppAtom: THREE.Mesh;
+    dashes: THREE.Group;
+    lastHalf: number;
+  } | null = null;
   let pbcMarginNm = 1.0;
   let pbcWrapPhase = 0;
   let pbcPaused = false;
@@ -371,16 +440,48 @@ export function createChapter04(rig: SharedRig): ChapterDef {
   let waterMesh: THREE.InstancedMesh | null = null;
   let naMesh: THREE.InstancedMesh | null = null;
   let clMesh: THREE.InstancedMesh | null = null;
+  let waterVisible = false;
+  let waterPopT = 0;
   let ionsVisible = false;
   let ionPopT = 0;
   let chargeMetric: MetricCounterHandle | null = null;
+  // per-water base position (holo units, box-centred) and normalized height for the bottom→top cascade
+  const nWaters = waterOw.length / 3;
+  const waterBase = new Float32Array(nWaters * 3);
+  const waterYNorm = new Float32Array(nWaters);
+  {
+    let yMin = Infinity;
+    let yMax = -Infinity;
+    for (let i = 0; i < nWaters; i++) {
+      for (let d = 0; d < 3; d++) waterBase[i * 3 + d] = (waterOw[i * 3 + d] - boxCentre.getComponent(d)) * HOLO_SCALE;
+      yMin = Math.min(yMin, waterBase[i * 3 + 1]);
+      yMax = Math.max(yMax, waterBase[i * 3 + 1]);
+    }
+    for (let i = 0; i < nWaters; i++) waterYNorm[i] = (waterBase[i * 3 + 1] - yMin) / Math.max(yMax - yMin, 1e-6);
+  }
+  const wM4 = new THREE.Matrix4();
+  const wPos = new THREE.Vector3();
+  const wScale = new THREE.Vector3();
+  const wQuat = new THREE.Quaternion();
+  /** Cascade: waters materialize layer by layer from the bottom of the dodecahedron to the top. */
+  const writeWaterCascade = (t: number): void => {
+    if (!waterMesh) return;
+    for (let i = 0; i < nWaters; i++) {
+      const u = Math.min(1, Math.max(0, (t * 1.3 - waterYNorm[i]) / 0.3));
+      const sc = Math.max(0.001, u * u * (3 - 2 * u));
+      wPos.set(waterBase[i * 3], waterBase[i * 3 + 1] + (1 - sc) * 1.6, waterBase[i * 3 + 2]);
+      wM4.compose(wPos, wQuat, wScale.set(sc, sc, sc));
+      waterMesh.setMatrixAt(i, wM4);
+    }
+    waterMesh.instanceMatrix.needsUpdate = true;
+  };
 
   const clearBeat = (ctx: AppContext): void => {
     if (beatGroup) {
-      beatGroup.removeFromParent();
-      disposeObject(beatGroup);
+      disposeDeep(beatGroup);
       beatGroup = null;
     }
+    cutParts = null;
     dodecaObj = null;
     cubeObj = null;
     volMetric = null;
@@ -436,8 +537,7 @@ export function createChapter04(rig: SharedRig): ChapterDef {
       ctx.audio.playHologramHum(false);
       ctx.space.deckGroup.visible = true;
       if (room) {
-        room.group.removeFromParent();
-        disposeObject(room.group);
+        disposeDeep(room.group);
         room = null;
       }
       // Restore 3HTB default transform!
@@ -489,13 +589,56 @@ export function createChapter04(rig: SharedRig): ChapterDef {
             idx++;
           }
         }
-        if (cutoffGroup) {
+        if (cutoffGroup && cutParts) {
+          // r_taglio is a physical constant: the sphere NEVER scales with the box, only its placement follows the walls
           cutoffGroup.visible = showCutoff;
-          cutoffGroup.scale.setScalar(cellStep / 23.5);
+          if (Math.abs(cutParts.lastHalf - half) > 1e-4) {
+            cutParts.lastHalf = half;
+            const cx = half - PBC_WALL_INSET;
+            cutParts.mainCap.position.set(cx, CUT_Y, CUT_Z);
+            cutParts.overflowCap.position.set(cx, CUT_Y, CUT_Z);
+            cutParts.overflowRing.position.set(half, CUT_Y, CUT_Z);
+            cutParts.compCap.position.set(-half - PBC_WALL_INSET, CUT_Y, CUT_Z);
+            cutParts.compRing.position.set(-half, CUT_Y, CUT_Z);
+            cutParts.bAtom.position.set(cx, CUT_Y, CUT_Z);
+            cutParts.imgAtom.position.set(half + PBC_NEIGHBOR_INSET, CUT_Y, CUT_Z);
+            cutParts.oppAtom.position.set(-half + PBC_NEIGHBOR_INSET, CUT_Y, CUT_Z);
+            // dashed connectors are rebuilt only when the -d slider moves the walls
+            for (const ch of [...cutParts.dashes.children]) disposeDeep(ch);
+            cutParts.dashes.add(
+              createDashedLine(
+                new THREE.Vector3(cx, CUT_Y, CUT_Z),
+                new THREE.Vector3(half + PBC_NEIGHBOR_INSET, CUT_Y, CUT_Z),
+                0xf472b6,
+                0.16,
+                0.45,
+                0.28,
+              ),
+              createDashedLine(
+                new THREE.Vector3(-half, CUT_Y, CUT_Z),
+                new THREE.Vector3(-half + PBC_NEIGHBOR_INSET, CUT_Y, CUT_Z),
+                0x00e6ac,
+                0.14,
+                0.4,
+                0.25,
+              ),
+            );
+          }
         }
       }
 
-      // Beat 3 gentle ion pop-in animation
+      // Beat 3 · step 1: bottom→top water cascade (gmx solvate)
+      if (waterMesh) {
+        const target = waterVisible ? 1 : 0;
+        if (Math.abs(waterPopT - target) > 1e-3) {
+          const rate = 1 / 1.1;
+          waterPopT = target > waterPopT ? Math.min(target, waterPopT + dt * rate) : Math.max(target, waterPopT - dt * rate * 2.2);
+          waterMesh.visible = waterPopT > 0.001;
+          writeWaterCascade(waterPopT);
+        }
+      }
+
+      // Beat 3 · step 2: ion pop-in (gmx genion)
       if (naMesh && clMesh) {
         const target = ionsVisible ? 1 : 0;
         if (Math.abs(ionPopT - target) > 0.01) {
@@ -580,10 +723,12 @@ export function createChapter04(rig: SharedRig): ChapterDef {
         subtitle: 'Nessuna parete rigida: chi esce da destra rientra subito da sinistra',
         bodyHtml:
           '<p>Le <strong>PBC</strong> replicano la scatola all\'infinito: la particella arancione attraversa il bordo senza ' +
-          'rimbalzare. Ogni atomo interagisce solo con la copia più vicina entro il raggio <em>r<sub>taglio</sub></em> ' +
-          '(<strong>convenzione dell\'immagine minima</strong>).</p>' +
-          '<p>Osserva come la sfera di taglio di un atomo vicino al bordo influenzi anche gli <strong>atomi sul lato ' +
-          'opposto</strong> della cella!</p>',
+          'rimbalzare. Ogni atomo interagisce solo con la copia più vicina entro il raggio fisso <em>r<sub>taglio</sub></em> ' +
+          '= 1,0 nm (<strong>convenzione dell\'immagine minima</strong>).</p>' +
+          '<p>La sfera di taglio <span style="color:#00e6ac"><strong>verde</strong></span> che sborda nella cella adiacente ' +
+          '(<span style="color:#f472b6"><strong>calotta rosa</strong></span>) rientra identica sul <strong>lato complementare ' +
+          'opposto</strong> della cella principale (<span style="color:#00e6ac"><strong>calotta verde proiettata</strong></span>). ' +
+          'Riduci <code>-d</code>: <em>r<sub>taglio</sub></em> resta costante mentre le scatole si restringono!</p>',
         presenterNote:
           'Abbassare lo slider del margine -d sotto 0,55 nm per innescare l\'allarme: se la proteina tocca la propria immagine periodica non stiamo più simulando una proteina diluita ma un cristallo.',
         camera: pose([0, 22, 62], [0, 1, 0], 46),
@@ -642,48 +787,61 @@ export function createChapter04(rig: SharedRig): ChapterDef {
             }
           }
 
-          // Cutoff sphere on right boundary atom illuminating complementary left-side atoms!
+          // Fixed-radius cutoff sphere split into 3 exact spherical caps (Three.js polar axis +Y → world +X):
+          //   emerald main part inside the primary cell, pink cap crossing into the +X neighbour cell,
+          //   and the identical emerald cap projected back in through the complementary −X wall.
           cutoffGroup = new THREE.Group();
-          const bPos = new THREE.Vector3(9.4, 2.2, 2.0);
-          const oppPos = new THREE.Vector3(-9.6, 2.2, 2.0); // complementary side inside primary cell
-          const imgPos = new THREE.Vector3(13.9, 2.2, 2.0); // image just across right wall
-
-          const bAtom = new THREE.Mesh(
-            new THREE.SphereGeometry(0.95, 16, 12),
-            new THREE.MeshBasicMaterial({ color: 0xf2a600 }),
-          );
-          bAtom.position.copy(bPos);
-
-          const cSphere = new THREE.Mesh(
-            new THREE.SphereGeometry(6.8, 28, 18),
-            new THREE.MeshBasicMaterial({
-              color: 0x00b894,
-              transparent: true,
-              opacity: 0.18,
-              wireframe: true,
-            }),
-          );
-          cSphere.position.copy(bPos);
-
-          // Highlighted atom on opposite complementary wall + its periodic image inside cutoff!
-          const oppAtom = new THREE.Mesh(
-            new THREE.SphereGeometry(1.05, 16, 12),
-            new THREE.MeshBasicMaterial({ color: 0x00e6ac }),
-          );
-          oppAtom.position.copy(oppPos);
-          const imgAtom = new THREE.Mesh(
-            new THREE.SphereGeometry(0.9, 16, 12),
-            new THREE.MeshBasicMaterial({ color: 0x00e6ac, transparent: true, opacity: 0.65 }),
-          );
-          imgAtom.position.copy(imgPos);
-
+          const makeRotatedCap = (thetaStart: number, thetaLength: number, colorHex: number, fillOp: number, wireOp: number): THREE.Group => {
+            const cap = new THREE.Group();
+            const geo = new THREE.SphereGeometry(PBC_R_CUT, 32, 18, 0, Math.PI * 2, thetaStart, thetaLength);
+            cap.add(
+              new THREE.Mesh(
+                geo,
+                new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: fillOp, side: THREE.DoubleSide, depthWrite: false }),
+              ),
+              new THREE.Mesh(
+                geo.clone(),
+                new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: wireOp, wireframe: true, depthWrite: false }),
+              ),
+            );
+            cap.rotation.z = -Math.PI / 2;
+            return cap;
+          };
+          const makeWallRing = (colorHex: number): THREE.Mesh => {
+            const ring = new THREE.Mesh(
+              new THREE.TorusGeometry(CAP_RING_R, 0.09, 8, 64),
+              new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 }),
+            );
+            ring.rotation.y = Math.PI / 2;
+            return ring;
+          };
+          const atom = (r: number, colorHex: number, opacity = 1): THREE.Mesh =>
+            new THREE.Mesh(
+              new THREE.SphereGeometry(r, 16, 12),
+              new THREE.MeshBasicMaterial({ color: colorHex, transparent: opacity < 1, opacity }),
+            );
+          cutParts = {
+            mainCap: makeRotatedCap(CAP_ALPHA, Math.PI - CAP_ALPHA, 0x00e6ac, 0.11, 0.28),
+            overflowCap: makeRotatedCap(0, CAP_ALPHA, 0xf472b6, 0.16, 0.42),
+            overflowRing: makeWallRing(0xf472b6),
+            compCap: makeRotatedCap(0, CAP_ALPHA, 0x00e6ac, 0.14, 0.36),
+            compRing: makeWallRing(0x00e6ac),
+            bAtom: atom(0.95, 0xf2a600),
+            imgAtom: atom(0.9, 0xf472b6, 0.85),
+            oppAtom: atom(1.05, 0x00e6ac),
+            dashes: new THREE.Group(),
+            lastHalf: -1,
+          };
           cutoffGroup.add(
-            bAtom,
-            cSphere,
-            oppAtom,
-            imgAtom,
-            createDashedLine(bPos, imgPos, 0x00e6ac, 0.18, 0.5, 0.3),
-            createDashedLine(oppPos, new THREE.Vector3(-11.75, 2.2, 2.0), 0x00e6ac, 0.14, 0.45, 0.3),
+            cutParts.mainCap,
+            cutParts.overflowCap,
+            cutParts.overflowRing,
+            cutParts.compCap,
+            cutParts.compRing,
+            cutParts.bAtom,
+            cutParts.imgAtom,
+            cutParts.oppAtom,
+            cutParts.dashes,
           );
           pbcGroup.add(cutoffGroup);
 
@@ -737,14 +895,14 @@ export function createChapter04(rig: SharedRig): ChapterDef {
       },
       {
         id: 'solvatazione',
-        title: '10 226 acque TIP3P e neutralizzazione 0,15 M NaCl',
-        subtitle: 'Dalla proteina carica (+6 e) al sistema fisiologico neutro (33 382 atomi)',
+        title: 'Solvatazione (10 226 acque TIP3P) e ioni 0,15 M NaCl',
+        subtitle: 'Prima riempiamo il dodecaedro d’acqua, poi neutralizziamo (+6 e → 0 e)',
         bodyHtml:
-          '<p><code>gmx solvate</code> riempie il dodecaedro con <strong>10 226 molecole d\'acqua TIP3P</strong> ' +
-          '(rappresentate semitrasparenti attorno a 3HTB).</p>' +
+          '<p><code>gmx solvate</code> riempie il dodecaedro rombico con <strong>10 294 molecole d\'acqua TIP3P</strong> ' +
+          'adattate esattamente alla geometria della cella.</p>' +
           '<p>Prima dell\'elettrostatica PME la carica netta deve essere <strong>zero</strong>: <code>gmx genion</code> ' +
-          'sostituisce 68 acque con <strong>31 Na⁺</strong> (viola) e <strong>37 Cl⁻</strong> (verde) portando la forza ' +
-          'ionica a <code>0,15 M</code>.</p>',
+          'sostituisce 68 acque con <strong>31 Na⁺</strong> (viola) e <strong>37 Cl⁻</strong> (verde) → ' +
+          '<strong>10 226 acque</strong> e forza ionica <code>0,15 M</code>.</p>',
         presenterNote:
           'Far notare lo slider di trasparenza del solvente: solo l\'8% degli atomi simulati appartiene a proteina e ligando, il 92% è acqua!',
         bombinaCmd:
@@ -756,14 +914,20 @@ export function createChapter04(rig: SharedRig): ChapterDef {
           const r = ensureRoom(ctx);
           clearBeat(ctx);
           setHoloProtein(true);
+          // same box-centring shift as the solvent, so protein, waters and ions keep their GROMACS geometry
+          rig.viewer.root.position.set(-boxCentre.x * HOLO_SCALE, 2 - boxCentre.y * HOLO_SCALE, -boxCentre.z * HOLO_SCALE);
+          waterVisible = false;
+          waterPopT = 0;
           ionsVisible = false;
           ionPopT = 0;
 
           beatGroup = new THREE.Group();
-          beatGroup.add(buildRhombicDodecahedron(BOX_D, 0x38bdf8));
+          // GROMACS xy-square dodecahedron = our rhombic dodecahedron rotated 45° about Z
+          const cage = buildRhombicDodecahedron(BOX_D, 0x38bdf8);
+          cage.rotation.z = Math.PI / 4;
+          beatGroup.add(cage);
 
-          // 10,226 real TIP3P water oxygens in 1 GPU InstancedMesh!
-          const nW = waterOw.length / 3;
+          // 10,226 real TIP3P water oxygens in 1 GPU InstancedMesh (start empty: box.gro)
           const wGeo = new THREE.SphereGeometry(0.32, 6, 5);
           const wMat = new THREE.MeshBasicMaterial({
             color: 0x67d8ff,
@@ -771,22 +935,14 @@ export function createChapter04(rig: SharedRig): ChapterDef {
             opacity: 0.24,
             depthWrite: false,
           });
-          waterMesh = new THREE.InstancedMesh(wGeo, wMat, nW);
-          const dummy = new THREE.Object3D();
-          for (let i = 0; i < nW; i++) {
-            dummy.position.set(
-              waterOw[i * 3] * HOLO_SCALE,
-              waterOw[i * 3 + 1] * HOLO_SCALE,
-              waterOw[i * 3 + 2] * HOLO_SCALE,
-            );
-            dummy.scale.setScalar(1);
-            dummy.updateMatrix();
-            waterMesh.setMatrixAt(i, dummy.matrix);
-          }
-          waterMesh.instanceMatrix.needsUpdate = true;
+          waterMesh = new THREE.InstancedMesh(wGeo, wMat, nWaters);
+          waterMesh.frustumCulled = false;
+          writeWaterCascade(0);
+          waterMesh.visible = false;
           beatGroup.add(waterMesh);
 
           // 31 Na+ (violet) + 37 Cl- (emerald)
+          const dummy = new THREE.Object3D();
           const buildIonMesh = (arr: Float32Array, color: number, radius: number): THREE.InstancedMesh => {
             const count = arr.length / 3;
             const mesh = new THREE.InstancedMesh(
@@ -795,7 +951,11 @@ export function createChapter04(rig: SharedRig): ChapterDef {
               count,
             );
             for (let i = 0; i < count; i++) {
-              dummy.position.set(arr[i * 3] * HOLO_SCALE, arr[i * 3 + 1] * HOLO_SCALE, arr[i * 3 + 2] * HOLO_SCALE);
+              dummy.position.set(
+                (arr[i * 3] - boxCentre.x) * HOLO_SCALE,
+                (arr[i * 3 + 1] - boxCentre.y) * HOLO_SCALE,
+                (arr[i * 3 + 2] - boxCentre.z) * HOLO_SCALE,
+              );
               dummy.scale.setScalar(1);
               dummy.updateMatrix();
               mesh.setMatrixAt(i, dummy.matrix);
@@ -813,12 +973,32 @@ export function createChapter04(rig: SharedRig): ChapterDef {
           const strip = document.createElement('div');
           strip.className = 'metric-strip';
           ctx.hud.mathSlot.append(strip);
+          const watCountMetric = createMetricCounter(strip, 'Acque TIP3P', 'mol.', '#5fe3ff');
           chargeMetric = createMetricCounter(strip, 'Carica netta', 'e', '#ff6b6b');
-          chargeMetric.set(6, 0);
           const ionMetric = createMetricCounter(strip, 'Ioni Na⁺ / Cl⁻', 'tot.', '#a78bfa');
-          ionMetric.set(0, 0);
+          const setCounters = (waters: number, charge: number, ions: number): void => {
+            watCountMetric.set(waters, 0);
+            chargeMetric?.set(charge, 0);
+            chargeMetric?.element.style.setProperty('--math-accent', charge === 0 ? '#3ddc97' : '#ff6b6b');
+            ionMetric.set(ions, 0);
+          };
+          setCounters(0, 6, 0);
 
-          createSlider(
+          const STATUS_EMPTY =
+            '<strong>Scatola vuota (box.gro):</strong> 3HTB + JZ4 (carica netta <strong>+6 e</strong>). Premi il passo 1 per riempire il dodecaedro con acqua TIP3P.';
+          const STATUS_WATER =
+            '<strong>Solvatazione completata (solv.gro):</strong> 10 294 acque TIP3P riempiono esattamente il dodecaedro. Carica ancora <strong>+6 e</strong> — ora aggiungi gli ioni!';
+          const STATUS_IONS =
+            '<strong>Sistema pronto e neutro (solv_ions.gro):</strong> 68 acque sostituite da <strong>31 Na⁺</strong> (viola) + <strong>37 Cl⁻</strong> (verde) → 10 226 acque, 0,15 M NaCl, carica <strong>0 e</strong> (33 382 atomi).';
+          const solvStatus = createCallout(ctx.hud.controlsSlot, STATUS_EMPTY, 'info');
+          const setStatus = (html: string, tone: 'info' | 'ok'): void => {
+            solvStatus.className = `ctrl-callout tone-${tone}`;
+            solvStatus.innerHTML = html;
+          };
+
+          const row = createBtnRow(ctx.hud.controlsSlot);
+          let btnIons: { btn: HTMLButtonElement; setActive(v: boolean): void } | null = null;
+          const opacitySlider = createSlider(
             ctx.hud.controlsSlot,
             'Trasparenza solvente TIP3P',
             0.05,
@@ -830,25 +1010,51 @@ export function createChapter04(rig: SharedRig): ChapterDef {
               if (waterMesh) (waterMesh.material as THREE.MeshBasicMaterial).opacity = v;
             },
           );
-          const row = createBtnRow(ctx.hud.controlsSlot);
+          opacitySlider.input.disabled = true;
           createToggleBtn(
             row,
-            'Aggiungi 0,15 M NaCl (genion)',
+            '1. Aggiungi acqua TIP3P (solvate)',
+            false,
+            (on) => {
+              waterVisible = on;
+              opacitySlider.input.disabled = !on;
+              if (btnIons) btnIons.btn.disabled = !on;
+              if (on) {
+                ctx.audio.playChordSuccess();
+                setCounters(10294, 6, 0);
+                setStatus(STATUS_WATER, 'info');
+              } else {
+                ctx.audio.playClick();
+                ionsVisible = false;
+                btnIons?.setActive(false);
+                setCounters(0, 6, 0);
+                setStatus(STATUS_EMPTY, 'info');
+              }
+            },
+            'accent',
+          );
+          btnIons = createToggleBtn(
+            row,
+            '2. Aggiungi 0,15 M NaCl (genion)',
             false,
             (on) => {
               ionsVisible = on;
               if (on) {
                 ctx.audio.playChordSuccess();
-                chargeMetric?.set(0, 0);
-                ionMetric.set(boxInfo.naCount + boxInfo.clCount, 0);
+                setCounters(boxInfo.waterCount, 0, boxInfo.naCount + boxInfo.clCount);
+                setStatus(STATUS_IONS, 'ok');
               } else {
                 ctx.audio.playClick();
-                chargeMetric?.set(6, 0);
-                ionMetric.set(0, 0);
+                setCounters(10294, 6, 0);
+                setStatus(STATUS_WATER, 'info');
               }
             },
             'accent',
           );
+          btnIons.btn.disabled = true;
+          btnIons.btn.title = 'Prima riempi la scatola d’acqua con gmx solvate';
+          // slider sits below the two sequential steps
+          ctx.hud.controlsSlot.append(opacitySlider.root);
         },
         onExit: (ctx) => clearBeat(ctx),
       },

@@ -2776,3 +2776,13 @@ body.lecture-mode .atom-tag-meta {
   border: 1px solid rgba(255, 255, 255, 0.45);
   box-shadow: 0 0 6px rgba(255, 255, 255, 0.15);
 }
+
+/* ================================================================ M11 · Ch 05 PME cost table */
+.pme-cost-table th:first-child {
+  white-space: normal;
+  min-width: 9.5em;
+}
+
+.pme-cost-table td .katex {
+  font-size: 1em;
+}

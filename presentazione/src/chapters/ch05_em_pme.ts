@@ -3,14 +3,17 @@
  *   Beat 1: 3B1B 3D Potential Energy Landscape with live adaptive steepest-descent walker
  *   Beat 2: Real `SOL9509 – Lys48` clash simulator (em_clash.json): uniform pre-EM waters
  *           at 1.74 Å clash -> smoothly minimized to 2.86 Å with 10 glowing emerald H-bonds!
- *   Beat 3: 3B1B PME Real-Space vs Reciprocal-Space (FFT Grid) visual decomposition
+ *   Beat 3: 3B1B PME Real-Space vs Reciprocal-Space (FFT Grid) visual decomposition with a clean
+ *           GLSL spherical cut-out + live O(N²) vs PME cost lab (N-atoms slider, table, scaling plot)
  */
 import * as THREE from 'three';
 import type { AppContext, ChapterDef } from '../engine/StoryEngine';
 import type { EmAtomRef } from '../data/types';
 import { createDashedLine, createStickAssembly, disposeObject } from '../mol/primitives';
 import type { StickAssembly } from '../mol/primitives';
-import { createMetricCounter, mountFormula } from '../math3b1b/MathOverlay';
+import { createMetricCounter, mountFormula, renderTex } from '../math3b1b/MathOverlay';
+import { createTimeSeriesPlot } from '../math3b1b/PlotCanvas';
+import type { TimeSeries, TimeSeriesHandle } from '../math3b1b/PlotCanvas';
 type MetricCounterHandle = ReturnType<typeof createMetricCounter>;
 import {
   createActionBtn,
@@ -21,6 +24,109 @@ import {
   pose,
 } from './shared';
 import type { SharedRig } from './shared';
+
+/** Dispose meshes AND line / point primitives (disposeObject only visits THREE.Mesh). */
+function disposeDeep(obj: THREE.Object3D): void {
+  obj.removeFromParent();
+  disposeObject(obj);
+  obj.traverse((o) => {
+    if (o instanceof THREE.Line || o instanceof THREE.Points) {
+      o.geometry.dispose();
+      const m = o.material;
+      if (Array.isArray(m)) m.forEach((x) => x.dispose());
+      else m.dispose();
+    }
+  });
+}
+
+function mountGlassCard(parent: HTMLElement, title: string, sub: string): { card: HTMLDivElement; body: HTMLDivElement } {
+  const card = document.createElement('div');
+  card.className = 'topo-monitor glass plot-card';
+  const head = document.createElement('div');
+  head.className = 'topo-monitor-head';
+  const dot = document.createElement('span');
+  dot.className = 'topo-dot';
+  const t = document.createElement('span');
+  t.textContent = title;
+  const s = document.createElement('span');
+  s.className = 'topo-sub';
+  s.textContent = sub;
+  head.append(dot, t, s);
+  const body = document.createElement('div');
+  body.className = 'plot-card-body';
+  card.append(head, body);
+  parent.append(card);
+  return { card, body };
+}
+
+// ----------------------------------------------------------------------------- PME cost model (Beat 3)
+/** Direct Coulomb sum: every pair once. */
+const directPairs = (n: number): number => (n * (n - 1)) / 2;
+/** Short-range real-space (~210 pairs/atom at r_c = 1,0 nm, ~100 atoms/nm³) + reciprocal FFT (~25 N log₂ N). */
+const pmeOps = (n: number): number => Math.round(210 * n + 25 * n * Math.log2(Math.max(n, 2)));
+/** Italian compact number: miliardi (Mld), milioni (M), migliaia (k). */
+const fmtOps = (v: number): string => {
+  if (v >= 1e9) return `${(v / 1e9).toFixed(2).replace('.', ',')} Mld`;
+  if (v >= 1e6) return `${(v / 1e6).toFixed(1).replace('.', ',')} M`;
+  if (v >= 1e3) return `${(v / 1e3).toFixed(1).replace('.', ',')} k`;
+  return String(Math.round(v));
+};
+const OUR_N = 33382;
+
+// ----------------------------------------------------------------------------- GLSL spherical cut-out (Beat 3)
+// Both the reciprocal-space wave and the FFT floor grid discard every fragment inside the cyan
+// real-space sphere AND every fragment overlapping its silhouette (view ray through the fragment
+// crossing the sphere), so from any viewpoint the sphere only shows the glowing central charge.
+const CUT_VERT_WAVE = /* glsl */ `
+  uniform float uTime;
+  varying vec3 vWorld;
+  void main() {
+    vec3 p = position;
+    p.y = 1.8 * sin(p.x * 0.22 + uTime * 1.9) * cos(p.z * 0.22 - uTime * 1.4);
+    vec4 w = modelMatrix * vec4(p, 1.0);
+    vWorld = w.xyz;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }
+`;
+const CUT_VERT_GRID = /* glsl */ `
+  attribute vec3 aColor;
+  varying vec3 vWorld;
+  varying vec3 vCol;
+  void main() {
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vWorld = w.xyz;
+    vCol = aColor;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }
+`;
+const CUT_FRAG = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  uniform float uCutR;
+  uniform vec3 uCenter;
+  varying vec3 vWorld;
+  #ifdef USE_LINE_COLOR
+  varying vec3 vCol;
+  #endif
+  void main() {
+    // distance from the sphere centre to the view ray through this fragment
+    vec3 ab = vWorld - cameraPosition;
+    float t = max(dot(uCenter - cameraPosition, ab) / max(dot(ab, ab), 1e-6), 0.0);
+    float r = length(cameraPosition + t * ab - uCenter);
+    if (r < uCutR) discard;
+    float edge = smoothstep(uCutR, uCutR + 1.2, r);
+    #ifdef USE_LINE_COLOR
+    vec3 col = vCol;
+    #else
+    vec3 col = uColor;
+    #endif
+    gl_FragColor = vec4(col, uOpacity * (0.35 + 0.65 * edge));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+const PME_SPHERE_R = 8.2;
+const PME_CUT_R = 8.35;
 
 // ----------------------------------------------------------------------------- Analytic 2D PES for Beat 1
 function pesHeight(x: number, z: number): number {
@@ -84,16 +190,21 @@ export function createChapter05(rig: SharedRig): ChapterDef {
   let pmeGroup: THREE.Group | null = null;
   let pmeGridGroup: THREE.Group | null = null;
   let pmeWaveMesh: THREE.Mesh | null = null;
+  let pmeWaveMat: THREE.ShaderMaterial | null = null;
   let pmeCutoffRing: THREE.Mesh | null = null;
   let pmeMode: 'pme' | 'cutoff' = 'pme';
+  let costCard: HTMLDivElement | null = null;
+  let costPlot: TimeSeriesHandle | null = null;
 
   const clearScene = (ctx: AppContext): void => {
     for (const g of [pesGroup, clashGroup, pmeGroup]) {
-      if (g) {
-        g.removeFromParent();
-        disposeObject(g);
-      }
+      if (g) disposeDeep(g);
     }
+    costPlot?.dispose();
+    costPlot = null;
+    costCard?.remove();
+    costCard = null;
+    pmeWaveMat = null;
     pesGroup = null;
     walkerMesh = null;
     trailLine = null;
@@ -247,19 +358,12 @@ export function createChapter05(rig: SharedRig): ChapterDef {
         emSliderRef?.setValue(emT);
       }
 
-      // Beat 3: animate PME reciprocal wave
+      // Beat 3: animate PME reciprocal wave (displacement runs on the GPU)
       if (pmeWaveMesh && pmeGridGroup) {
         pmeGridGroup.visible = pmeMode === 'pme';
         pmeWaveMesh.visible = pmeMode === 'pme';
         if (pmeCutoffRing) pmeCutoffRing.visible = true;
-        const pos = pmeWaveMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-        for (let i = 0; i < pos.count; i++) {
-          const x = pos.getX(i);
-          const z = pos.getZ(i);
-          const y = 1.8 * Math.sin(x * 0.22 + elapsed * 1.9) * Math.cos(z * 0.22 - elapsed * 1.4);
-          pos.setY(i, y);
-        }
-        pos.needsUpdate = true;
+        if (pmeWaveMat) pmeWaveMat.uniforms.uTime.value = elapsed;
       }
     },
     beats: [
@@ -475,7 +579,7 @@ export function createChapter05(rig: SharedRig): ChapterDef {
             new THREE.MeshStandardMaterial({ color: 0xf47230, emissive: 0xf47230, emissiveIntensity: 0.7 }),
           );
           const screenSphere = new THREE.Mesh(
-            new THREE.SphereGeometry(8.2, 32, 22),
+            new THREE.SphereGeometry(PME_SPHERE_R, 32, 22),
             new THREE.MeshBasicMaterial({
               color: 0x38bdf8,
               transparent: true,
@@ -485,32 +589,76 @@ export function createChapter05(rig: SharedRig): ChapterDef {
             }),
           );
           pmeCutoffRing = new THREE.Mesh(
-            new THREE.TorusGeometry(8.2, 0.18, 10, 64),
+            new THREE.TorusGeometry(PME_SPHERE_R, 0.18, 10, 64),
             new THREE.MeshBasicMaterial({ color: 0x5fe3ff }),
           );
           pmeCutoffRing.rotation.x = Math.PI / 2;
           pmeGroup.add(charge, screenSphere, pmeCutoffRing);
 
-          // 3D FFT Reciprocal-space lattice + smooth periodic wave sheet
+          // 3D FFT reciprocal-space floor grid (32 × 32, 2-unit spacing) as finely subdivided line
+          // segments so the spherical cut-out is crisp; centre lines brighter, like a GridHelper.
           pmeGridGroup = new THREE.Group();
-          const gridHelper = new THREE.GridHelper(32, 16, 0xa78bfa, 0x3b2d68);
-          gridHelper.position.y = -4.5;
-          pmeGridGroup.add(gridHelper);
+          const GRID_HALF = 16;
+          const GRID_Y = -4.5;
+          const SUB = 0.5;
+          const gridPos: number[] = [];
+          const gridCol: number[] = [];
+          const cMain = new THREE.Color(0xa78bfa);
+          const cMinor = new THREE.Color(0x3b2d68).lerp(cMain, 0.35);
+          for (let k = -GRID_HALF; k <= GRID_HALF; k += 2) {
+            const c = k === 0 ? cMain : cMinor;
+            for (let t = -GRID_HALF; t < GRID_HALF - 1e-6; t += SUB) {
+              gridPos.push(t, GRID_Y, k, t + SUB, GRID_Y, k); // line along X at z = k
+              gridPos.push(k, GRID_Y, t, k, GRID_Y, t + SUB); // line along Z at x = k
+              for (let n = 0; n < 4; n++) gridCol.push(c.r, c.g, c.b);
+            }
+          }
+          const gridGeo = new THREE.BufferGeometry();
+          gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPos, 3));
+          gridGeo.setAttribute('aColor', new THREE.Float32BufferAttribute(gridCol, 3));
+          const gridMat = new THREE.ShaderMaterial({
+            defines: { USE_LINE_COLOR: '' },
+            uniforms: {
+              uColor: { value: cMain.clone() },
+              uOpacity: { value: 0.9 },
+              uCutR: { value: PME_CUT_R },
+              uCenter: { value: new THREE.Vector3() },
+            },
+            vertexShader: CUT_VERT_GRID,
+            fragmentShader: CUT_FRAG,
+            transparent: true,
+            depthWrite: false,
+          });
+          pmeGridGroup.add(new THREE.LineSegments(gridGeo, gridMat));
 
-          const waveGeo = new THREE.PlaneGeometry(32, 32, 44, 44);
+          // Undulating reciprocal-space wave: wireframe ShaderMaterial, same spherical cut-out
+          const WAVE_Y = 4.2;
+          const waveGeo = new THREE.PlaneGeometry(32, 32, 48, 48);
           waveGeo.rotateX(-Math.PI / 2);
-          pmeWaveMesh = new THREE.Mesh(
-            waveGeo,
-            new THREE.MeshBasicMaterial({
-              color: 0xa78bfa,
-              wireframe: true,
-              transparent: true,
-              opacity: 0.42,
-            }),
-          );
-          pmeWaveMesh.position.y = 4.2;
+          pmeWaveMat = new THREE.ShaderMaterial({
+            uniforms: {
+              uTime: { value: 0 },
+              uColor: { value: new THREE.Color(0xa78bfa) },
+              uOpacity: { value: 0.42 },
+              uCutR: { value: PME_CUT_R },
+              uCenter: { value: new THREE.Vector3() },
+            },
+            vertexShader: CUT_VERT_WAVE,
+            fragmentShader: CUT_FRAG,
+            wireframe: true,
+            transparent: true,
+            depthWrite: false,
+          });
+          pmeWaveMesh = new THREE.Mesh(waveGeo, pmeWaveMat);
+          pmeWaveMesh.position.y = WAVE_Y;
+          pmeWaveMesh.frustumCulled = false; // vertices move in the vertex shader
           pmeGroup.add(pmeGridGroup, pmeWaveMesh);
           ctx.space.stageGroup.add(pmeGroup);
+          // the cut-out sphere is centred on the point charge, in world space
+          pmeGroup.updateMatrixWorld(true);
+          const sphereCentre = pmeGroup.getWorldPosition(new THREE.Vector3());
+          (gridMat.uniforms.uCenter.value as THREE.Vector3).copy(sphereCentre);
+          (pmeWaveMat.uniforms.uCenter.value as THREE.Vector3).copy(sphereCentre);
 
           mountFormula(
             ctx.hud.mathSlot,
@@ -546,6 +694,106 @@ export function createChapter05(rig: SharedRig): ChapterDef {
             },
             'danger',
           );
+
+          // ---------------------------------------------------- N-atoms cost lab: O(N²) vs PME
+          let nAtoms = OUR_N;
+          const fmtN = (n: number): string =>
+            `${n.toLocaleString('it-IT')} atomi${Math.abs(n - OUR_N) < 1200 ? ' (3HTB + acqua)' : ''}`;
+          const nSlider = createSlider(
+            ctx.hud.controlsSlot,
+            'Numero di atomi del sistema (N)',
+            3.0,
+            6.0,
+            0.01,
+            Math.log10(OUR_N),
+            (u) => fmtN(Math.round(10 ** u)),
+            (u) => {
+              nAtoms = Math.round(10 ** u);
+              refreshCost();
+            },
+          );
+          const nRow = createBtnRow(ctx.hud.controlsSlot);
+          createActionBtn(nRow, 'Nostro sistema (33 382 atomi)', () => {
+            nAtoms = OUR_N;
+            nSlider.setValue(Math.log10(OUR_N));
+            ctx.audio.playClick();
+            refreshCost();
+          });
+
+          const { card, body } = mountGlassCard(ctx.hud.rightSlot, 'Costo elettrostatico: O(N²) vs PME', 'interazioni per passo');
+          costCard = card;
+          const table = document.createElement('table');
+          table.className = 'cmp-table pme-cost-table';
+          const thead = document.createElement('thead');
+          thead.innerHTML = '<tr><th>Metodo</th><th>Complessità</th><th>Calcoli / passo</th></tr>';
+          const tbody = document.createElement('tbody');
+          const mkRow = (label: string, complexityHtml: string, hl = false): HTMLTableCellElement => {
+            const tr = document.createElement('tr');
+            if (hl) tr.className = 'cmp-hl';
+            const th = document.createElement('th');
+            th.innerHTML = label;
+            const c = document.createElement('td');
+            c.innerHTML = complexityHtml;
+            const v = document.createElement('td');
+            tr.append(th, c, v);
+            tbody.append(tr);
+            return v;
+          };
+          const directCell = mkRow('<strong>Senza PME (tutte le coppie)</strong>', renderTex('O(N^2)', false));
+          const pmeCell = mkRow('<strong>Con PME (reale + FFT)</strong>', renderTex('O(N \\log N)', false));
+          const gainCell = mkRow('<strong>Risparmio con PME</strong>', 'rapporto', true);
+          table.append(thead, tbody);
+          body.append(table);
+
+          const buildSeries = (xMaxK: number): TimeSeries[] => {
+            const xs: number[] = [];
+            const yd: number[] = [];
+            const yp: number[] = [];
+            const n = 120;
+            for (let i = 0; i <= n; i++) {
+              const xk = 1 + ((xMaxK - 1) * i) / n;
+              const N = xk * 1000;
+              xs.push(xk);
+              yd.push(directPairs(N) / 1e9);
+              yp.push(pmeOps(N) / 1e9);
+            }
+            return [
+              { name: 'Senza PME · O(N²)', color: '#ec4647', x: xs, y: yd, fillAlpha: 0.12 },
+              { name: 'Con PME · O(N log N)', color: '#a78bfa', x: xs, y: yp, fillAlpha: 0.16 },
+            ];
+          };
+          const xMaxFor = (n: number): number => Math.max(100, Math.ceil(((n / 1000) * 1.15) / 50) * 50);
+          let xMax = xMaxFor(nAtoms);
+          costPlot = createTimeSeriesPlot(body, {
+            title: 'Interazioni per passo',
+            xLabel: 'N atomi (×10³)',
+            yLabel: 'miliardi di interazioni',
+            series: buildSeries(xMax),
+            yMin: 0,
+            height: 175,
+          });
+          const cap = document.createElement('p');
+          cap.className = 'plot-card-cap';
+          cap.innerHTML =
+            'Stima per singolo passo di MD: coppie dirette <code>N(N−1)/2</code> contro PME (corto raggio entro 1,0 nm + griglia FFT). ' +
+            'A <strong>33 382 atomi</strong> (il nostro sistema) PME riduce i calcoli di <strong>~28×</strong>; a <strong>500 000 atomi</strong> ' +
+            'di oltre <strong>360×</strong>.';
+          body.append(cap);
+
+          function refreshCost(): void {
+            const d = directPairs(nAtoms);
+            const p = pmeOps(nAtoms);
+            directCell.textContent = fmtOps(d);
+            pmeCell.textContent = fmtOps(p);
+            gainCell.textContent = `${Math.round(d / p).toLocaleString('it-IT')}× meno calcoli`;
+            const nextMax = xMaxFor(nAtoms);
+            if (nextMax !== xMax && costPlot) {
+              xMax = nextMax;
+              costPlot.setSeries(buildSeries(xMax));
+            }
+            costPlot?.setCursorX(nAtoms / 1000);
+          }
+          refreshCost();
         },
         onExit: (ctx) => clearScene(ctx),
       },
