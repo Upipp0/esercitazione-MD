@@ -27,11 +27,15 @@ interagisce stabilmente con la glutammina introdotta dalla mutazione?
 
 ## Ispezionare il file PDB
 
-```bash
-cd ~/esercitazione-MD/run
-cp ../input/3HTB.pdb .
-head -5 3HTB.pdb
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> cd ~/esercitazione-MD/run
+> cp ../input/3HTB.pdb .
+> head -5 3HTB.pdb
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*
@@ -43,10 +47,14 @@ head -5 3HTB.pdb
 Si tratta di una struttura cristallografica a raggi X (risoluzione 1,9 Å).
 Verifichiamo tutto ciò che contiene:
 
-```bash
-grep -c '^ATOM'   3HTB.pdb      # 1364 -- atomi della proteina
-grep '^HETATM' 3HTB.pdb | cut -c18-20 | sort | uniq -c
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> grep -c '^ATOM'   3HTB.pdb      # 1364 -- atomi della proteina
+> grep '^HETATM' 3HTB.pdb | cut -c18-20 | sort | uniq -c
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*
@@ -105,9 +113,13 @@ informazioni.
 
 ### Conformazioni alternative (`altLoc`)
 
-```bash
-grep '^ATOM' 3HTB.pdb | cut -c17 | sort | uniq -c
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> grep '^ATOM' 3HTB.pdb | cut -c17 | sort | uniq -c
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*
@@ -127,9 +139,13 @@ In dinamica molecolare ogni atomo può occupare una sola posizione iniziale.
 Conserviamo il conformero `A` (per convenzione quello a maggiore occupazione);
 lasciare entrambi farebbe fallire `pdb2gmx` con un errore di atomo duplicato.
 
-```bash
-grep '^ATOM' 3HTB.pdb | awk 'substr($0,17,1)!=" "' | cut -c18-27 | sort -u
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> grep '^ATOM' 3HTB.pdb | awk 'substr($0,17,1)!=" "' | cut -c18-27 | sort -u
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*
@@ -167,17 +183,19 @@ sarà libera di esplorare le proprie orientazioni.
 Separiamo proteina e ligando in due file distinti, perché verranno
 parametrizzati con procedure diverse:
 
-```bash
-awk '/^ATOM/ && substr($0,22,1)=="A" && (substr($0,17,1)==" " || substr($0,17,1)=="A") {
-       print substr($0,1,16) " " substr($0,18)
-     }
-     END {print "END"}' 3HTB.pdb > protein.pdb
-
-awk '/^HETATM/ && substr($0,18,3)=="JZ4" {
-       print substr($0,1,16) " " substr($0,18)
-     }
-     END {print "END"}' 3HTB.pdb > jz4_crystal.pdb
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> awk '/^ATOM/ && substr($0,22,1)=="A" && (substr($0,17,1)==" " || substr($0,17,1)=="A") {
+>        print substr($0,1,16) " " substr($0,18)
+>      }
+>      END {print "END"}' 3HTB.pdb > protein.pdb
+>
+> awk '/^HETATM/ && substr($0,18,3)=="JZ4" {
+>        print substr($0,1,16) " " substr($0,18)
+>      }
+>      END {print "END"}' 3HTB.pdb > jz4_crystal.pdb
+> ```
 
 Nel primo comando:
 - `/^ATOM/` seleziona solo la proteina (escludendo tutti gli `HETATM`);
@@ -188,22 +206,27 @@ Nel primo comando:
 
 Verifica subito i conteggi:
 
-```bash
-grep -c '^ATOM' protein.pdb          # 1300 (= 1364 - 64 conformeri B)
-grep -c '^HETATM' jz4_crystal.pdb    # 10
-grep '^ATOM' protein.pdb | cut -c23-27 | sort -un | wc -l   # 163 residui
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> grep -c '^ATOM' protein.pdb          # 1300 (= 1364 - 64 conformeri B)
+> grep -c '^HETATM' jz4_crystal.pdb    # 10
+> grep '^ATOM' protein.pdb | cut -c23-27 | sort -un | wc -l   # 163 residui
+> ```
 
-> Se uno di questi numeri non coincide, fermati e correggi prima di proseguire:
-> un errore nella pulizia si propaga silenziosamente nei passi successivi.
+**Controllo:** se uno di questi numeri non coincide, fermati e correggi prima
+di proseguire — un errore nella pulizia si propaga silenziosamente nei passi
+successivi.
 
 ---
 
 ## Struttura del ligando
 
-```bash
-cat jz4_crystal.pdb
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> cat jz4_crystal.pdb
+> ```
 
 Dieci atomi pesanti (`C4`, `C7–C14`, `OAB`), corrispondenti al **2-propilfenolo**
 (C₉H₁₂O, privo dei 12 idrogeni): anello aromatico `C7–C8–C9–C10–C12–C11`,

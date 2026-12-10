@@ -54,9 +54,13 @@ Due scelte chiave:
 
 Ispeziona il file generato:
 
-```bash
-head -30 ../input/jz4.itp
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> head -30 ../input/jz4.itp
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso (`head -30 ../input/jz4.itp`)** *(non eseguire)*
@@ -105,9 +109,11 @@ Per questo l'output di `acpype` è stato separato in due file:
 `jz4_atomtypes.itp` (solo `[ atomtypes ]`) e `jz4.itp` (definizione della
 molecola). Copiali nella tua cartella `run/`:
 
-```bash
-cp ../input/jz4_atomtypes.itp ../input/jz4.itp ../input/posre_jz4.itp .
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> cp ../input/jz4_atomtypes.itp ../input/jz4.itp ../input/posre_jz4.itp .
+> ```
 
 Apri `topol.top`, individua all'inizio queste righe:
 
@@ -180,9 +186,13 @@ atomi del ligando.
 
 Controlla la struttura finale degli `#include`:
 
-```bash
-grep -n '#include\|^\[ molecule' topol.top
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> grep -n '#include\|^\[ molecule' topol.top
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*
@@ -204,22 +214,28 @@ La topologia dichiara ora 2 636 atomi (2 614 di proteina + 22 di ligando).
 Uniamo le coordinate preservando la riga 2 (conteggio totale) e l'ultima riga
 (vettori della scatola):
 
-```bash
-head -2 protein_processed.gro          > complex.gro   # titolo e conteggio
-sed -n '3,2616p' protein_processed.gro >> complex.gro  # 2614 atomi proteina
-grep 'JZ4' ../input/jz4.gro            >> complex.gro  # 22 atomi ligando
-tail -1 protein_processed.gro          >> complex.gro  # vettori della scatola
-sed -i '2s/.*/ 2636/'                     complex.gro  # aggiorna il conteggio
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> head -2 protein_processed.gro          > complex.gro   # titolo e conteggio
+> sed -n '3,2616p' protein_processed.gro >> complex.gro  # 2614 atomi proteina
+> grep 'JZ4' ../input/jz4.gro            >> complex.gro  # 22 atomi ligando
+> tail -1 protein_processed.gro          >> complex.gro  # vettori della scatola
+> sed -i '2s/.*/ 2636/'                     complex.gro  # aggiorna il conteggio
+> ```
 
 Verifica con cura il risultato:
 
-```bash
-sed -n '2p' complex.gro                      # 2636
-awk 'END{print NR-3}' complex.gro            # 2636 (totale - 2 intestazioni - 1 scatola)
-sed -n '2615,2618p' complex.gro              # giunzione proteina / ligando
-tail -1 complex.gro                          # vettori della scatola
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> sed -n '2p' complex.gro                      # 2636
+> awk 'END{print NR-3}' complex.gro            # 2636 (totale - 2 intestazioni - 1 scatola)
+> sed -n '2615,2618p' complex.gro              # giunzione proteina / ligando
+> tail -1 complex.gro                          # vettori della scatola
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso alla giunzione proteina / ligando (`sed -n '2615,2618p' complex.gro`)** *(non eseguire)*
@@ -239,9 +255,11 @@ errori.
 
 ## Verifica di coerenza con `grompp`
 
-```bash
-gmx grompp -f ../mdp/ions.mdp -c complex.gro -p topol.top -o check.tpr -maxwarn 1
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx grompp -f ../mdp/ions.mdp -c complex.gro -p topol.top -o check.tpr -maxwarn 1
+> ```
 
 `grompp` (il preprocessore di GROMACS) assembla topologia, coordinate e
 parametri `.mdp` in un file binario `.tpr`, controllando ogni riferimento. Se
@@ -258,9 +276,11 @@ Errori frequenti:
 
 Rimuovi il file di prova:
 
-```bash
-rm check.tpr
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> rm check.tpr
+> ```
 
 ---
 

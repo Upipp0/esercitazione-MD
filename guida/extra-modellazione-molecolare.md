@@ -42,15 +42,17 @@ residui disordinata che:
 Puoi verificare la lunghezza e ritagliare la sequenza matura direttamente da
 terminale:
 
-```bash
-grep -v '^>' ../input/mjl_precursor.fasta | tr -d '\n' | wc -c   # 395 aa
-
-# ritaglio ai residui 128-395 (catena matura, 268 aa)
-{
-  echo ">MJL_mature (128-395)"
-  grep -v '^>' ../input/mjl_precursor.fasta | tr -d '\n' | cut -c128-395 | fold -w 60
-} > mjl_mature.fasta
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> grep -v '^>' ../input/mjl_precursor.fasta | tr -d '\n' | wc -c   # 395 aa
+>
+> # ritaglio ai residui 128-395 (catena matura, 268 aa)
+> {
+>   echo ">MJL_mature (128-395)"
+>   grep -v '^>' ../input/mjl_precursor.fasta | tr -d '\n' | cut -c128-395 | fold -w 60
+> } > mjl_mature.fasta
+> ```
 
 **Risultato.** Si ottiene la sola **catena catalitica matura di 268
 amminoacidi** (numerazione matura **1–268**), identica a
@@ -142,18 +144,22 @@ residui ionizzabili e dei legami covalenti interni.
    `amber99sb-ildn` e acqua `tip3p`, usando `-ignh` per ricostruire tutti gli
    idrogeni in modo coerente (carica netta della proteina: **+3 e**):
 
-```bash
-gmx pdb2gmx -f model_hid.pdb -o protein.gro -p topol.top -i posre.itp \
-            -ff amber99sb-ildn -water tip3p -ignh 2>&1 | tee pdb2gmx.log
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx pdb2gmx -f model_hid.pdb -o protein.gro -p topol.top -i posre.itp \
+>             -ff amber99sb-ildn -water tip3p -ignh 2>&1 | tee pdb2gmx.log
+> ```
 
 3. **Verifica dei ponti disolfuro:** controllare in `pdb2gmx.log` che tutti e
    tre i ponti disolfuro (`Cys29–267`, `Cys40–43`, `Cys234–243`) siano stati
    riconosciuti e legati esplicitamente come residui `CYX`:
 
-```bash
-grep -i 'Linking CYS' pdb2gmx.log
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> grep -i 'Linking CYS' pdb2gmx.log
+> ```
 
 Se un ponte manca, la distanza S–S nel modello superava la soglia di `pdb2gmx`
 e va forzata (opzione `-ss`) o corretta prima di proseguire.

@@ -37,9 +37,11 @@ Questo vantaggio comporta due requisiti precisi:
 
 ## 1. Definire la scatola
 
-```bash
-gmx editconf -f complex.gro -o box.gro -c -d 1.0 -bt dodecahedron
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx editconf -f complex.gro -o box.gro -c -d 1.0 -bt dodecahedron
+> ```
 
 | opzione | funzione |
 |---|---|
@@ -77,9 +79,11 @@ la fisica.
 
 ## 2. Aggiungere il solvente
 
-```bash
-gmx solvate -cp box.gro -cs spc216.gro -o solv.gro -p topol.top
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx solvate -cp box.gro -cs spc216.gro -o solv.gro -p topol.top
+> ```
 
 | opzione | funzione |
 |---|---|
@@ -95,9 +99,13 @@ gmx solvate -cp box.gro -cs spc216.gro -o solv.gro -p topol.top
 
 Verifica l'aggiornamento di `topol.top`:
 
-```bash
-tail -5 topol.top
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> tail -5 topol.top
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso (`tail -5 topol.top`)** *(non eseguire)*
@@ -126,19 +134,23 @@ superficiali.
 
 Prima generiamo un `.tpr` provvisorio per `genion`:
 
-```bash
-gmx grompp -f ../mdp/ions.mdp -c solv.gro -p topol.top -o ions.tpr -maxwarn 1
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx grompp -f ../mdp/ions.mdp -c solv.gro -p topol.top -o ions.tpr -maxwarn 1
+> ```
 
 Qui `-maxwarn 1` è giustificato perché sopprime l'unico avviso atteso sul
 sistema non ancora neutro (`system with net charge`): è esattamente il problema
 che risolviamo col comando seguente. **Non usare mai `-maxwarn` per abitudine**;
 da dopo `genion` non servirà più in tutta l'esercitazione.
 
-```bash
-echo SOL | gmx genion -s ions.tpr -o solv_ions.gro -p topol.top \
-                      -pname NA -nname CL -neutral -conc 0.15
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> echo SOL | gmx genion -s ions.tpr -o solv_ions.gro -p topol.top \
+>                       -pname NA -nname CL -neutral -conc 0.15
+> ```
 
 | opzione | funzione |
 |---|---|
@@ -156,10 +168,14 @@ echo SOL | gmx genion -s ions.tpr -o solv_ions.gro -p topol.top \
 I 37 ioni Cl⁻ corrispondono a 31 coppie di sale più 6 controioni per bilanciare
 il +6 della proteina. Verifica i conteggi finali:
 
-```bash
-tail -6 topol.top
-sed -n 2p solv_ions.gro
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> tail -6 topol.top
+> sed -n 2p solv_ions.gro
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*

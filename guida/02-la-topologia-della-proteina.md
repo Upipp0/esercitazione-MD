@@ -9,14 +9,16 @@ coordinate e diventa un modello fisico completo.
 
 ## Eseguire `pdb2gmx`
 
-```bash
-gmx pdb2gmx -f protein.pdb \
-            -o protein_processed.gro \
-            -p topol.top \
-            -i posre.itp \
-            -ff amber99sb-ildn \
-            -water tip3p
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx pdb2gmx -f protein.pdb \
+>             -o protein_processed.gro \
+>             -p topol.top \
+>             -i posre.itp \
+>             -ff amber99sb-ildn \
+>             -water tip3p
+> ```
 
 | opzione | funzione |
 |---|---|
@@ -69,9 +71,13 @@ Tre numeri da verificare:
 
 ## Struttura di `topol.top`
 
-```bash
-grep -n '^\[\|^#include' topol.top
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> grep -n '^\[\|^#include' topol.top
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*
@@ -179,10 +185,12 @@ degli atomi nel file di coordinate**, e la somma degli atomi deve combaciare.
 
 ### `posre.itp`
 
-```bash
-head -8 posre.itp
-wc -l posre.itp     # 1300 atomi vincolati + intestazione
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> head -8 posre.itp
+> wc -l posre.itp     # 1300 atomi vincolati + intestazione
+> ```
 
 Applica una molla armonica (`1000 kJ mol⁻¹ nm⁻²`) a ogni atomo pesante della
 proteina, lasciando liberi gli idrogeni appena costruiti. Lo attiveremo durante
@@ -192,10 +200,14 @@ l'equilibratura (pagina 06).
 
 ## Il formato `.gro` a confronto con il PDB
 
-```bash
-head -3 protein_processed.gro
-tail -2 protein_processed.gro
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> head -3 protein_processed.gro
+> tail -2 protein_processed.gro
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*

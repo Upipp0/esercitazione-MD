@@ -49,7 +49,7 @@ teoria necessaria nel momento in cui serve.
 
 > [!NOTE]
 > **Come leggere i riquadri nella guida**
-> - **Blocco di codice semplice (`bash`)** → comando da copiare ed eseguire nel terminale su Bombina.
+> - **Riquadro rosso (`Caution` · $\color{#da3633}{\textsf{\textbf{COMMAND}}}$)** → comando da copiare ed eseguire nel terminale su Bombina.
 > - **Riquadro blu (`Note`)** → output atteso dal terminale *(solo verifica, non eseguire)*.
 > - **Riquadro verde (`Tip`)** → estratto o struttura di un file (`.pdb`, `.gro`, `.top`, `.mdp`, *non è un comando*).
 > - **Riquadro viola (`Important`)** → input interattivo o righe da inserire in un file *(non lanciare in bash)*.
@@ -59,16 +59,18 @@ teoria necessaria nel momento in cui serve.
 
 ## Configurazione iniziale su Bombina
 
-```bash
-ssh <tuo-username>@bombina.deb.unitus.it
-
-git clone https://github.com/Upipp0/esercitazione-MD.git
-cd esercitazione-MD
-
-module use /modules
-module load gromacs/2026.2
-gmx --version | head -3
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> ssh <tuo-username>@bombina.deb.unitus.it
+>
+> git clone https://github.com/Upipp0/esercitazione-MD.git
+> cd esercitazione-MD
+>
+> module use /modules
+> module load gromacs/2026.2
+> gmx --version | head -3
+> ```
 
 Se l'ultimo comando stampa `GROMACS version: 2026.2`, l'ambiente è pronto.
 

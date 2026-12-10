@@ -15,9 +15,11 @@ riorganizza attorno alla proteina.
 I file `.mdp` accoppiano al termostato due gruppi distinti — soluto e solvente
 — ma il gruppo combinato proteina + ligando non esiste ancora di default:
 
-```bash
-gmx make_ndx -f solv_ions.gro -o index.ndx
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx make_ndx -f solv_ions.gro -o index.ndx
+> ```
 
 Dall'elenco dei gruppi mostrati (`1 Protein`, `13 JZ4`, `20 Water_and_ions`),
 digita nel prompt interattivo di `make_ndx`:
@@ -42,10 +44,12 @@ Il comando unisce proteina e ligando nel gruppo `Protein_JZ4` e salva
 
 ## 2. Equilibratura NVT (temperatura a 300 K)
 
-```bash
-gmx grompp -f ../mdp/nvt.mdp -c em.gro -r em.gro -p topol.top -n index.ndx -o nvt.tpr
-gmx mdrun -deffnm nvt -nt 2
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx grompp -f ../mdp/nvt.mdp -c em.gro -r em.gro -p topol.top -n index.ndx -o nvt.tpr
+> gmx mdrun -deffnm nvt -nt 2
+> ```
 
 Durata: circa 6 minuti su due thread.
 
@@ -89,9 +93,13 @@ di dimensioni fisse mentre il termostato porta e mantiene il sistema a 300 K
 
 ### Controllare la convergenza della temperatura
 
-```bash
-gmx energy -f nvt.edr -o temperature.xvg <<< "Temperature"
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx energy -f nvt.edr -o temperature.xvg <<< "Temperature"
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*
@@ -111,10 +119,12 @@ $1/\sqrt{N}$, quindi un RMSD di pochi kelvin è fisicamente atteso.
 
 ## 3. Equilibratura NPT (pressione a 1 bar e densità)
 
-```bash
-gmx grompp -f ../mdp/npt.mdp -c nvt.gro -r nvt.gro -t nvt.cpt -p topol.top -n index.ndx -o npt.tpr
-gmx mdrun -deffnm npt -nt 2
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx grompp -f ../mdp/npt.mdp -c nvt.gro -r nvt.gro -t nvt.cpt -p topol.top -n index.ndx -o npt.tpr
+> gmx mdrun -deffnm npt -nt 2
+> ```
 
 Altri ~6 minuti. L'opzione **`-t nvt.cpt`** carica il checkpoint di NVT
 (velocità e stato del termostato) per proseguire senza discontinuità; in
@@ -153,9 +163,13 @@ simulare la proteina sotto centinaia di bar di pressione.
 
 ### Controllare pressione e densità
 
-```bash
-gmx energy -f npt.edr -o pressione_densita.xvg <<< $'Pressure\nDensity\n'
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx energy -f npt.edr -o pressione_densita.xvg <<< $'Pressure\nDensity\n'
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*

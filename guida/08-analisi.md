@@ -13,10 +13,14 @@ Con la traiettoria pronta, rispondiamo in ordine a tre domande quantitative:
 > sulla tua simulazione, poi confronta con i 5 ns (comandi rapidi in fondo alla
 > pagina).
 
-```bash
-cd ~/esercitazione-MD/run
-mkdir -p analysis
-```
+Prepara la cartella di analisi:
+
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> cd ~/esercitazione-MD/run
+> mkdir -p analysis
+> ```
 
 ---
 
@@ -30,9 +34,13 @@ RMSD sulla traiettoria grezza produrrebbe salti artificiali privi di senso.
 Prima creiamo un `.tpr` ridotto ai soli 2 636 atomi di `Protein_JZ4` presenti
 nel tuo `md.xtc`:
 
-```bash
-printf 'Protein_JZ4\n' | gmx convert-tpr -s md.tpr -n index.ndx -o analysis/pl.tpr
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> printf 'Protein_JZ4\n' | gmx convert-tpr -s md.tpr -n index.ndx -o analysis/pl.tpr
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*
@@ -42,10 +50,12 @@ printf 'Protein_JZ4\n' | gmx convert-tpr -s md.tpr -n index.ndx -o analysis/pl.t
 
 Poi ricomponiamo le molecole intere e centriamo la proteina in ogni fotogramma:
 
-```bash
-printf 'Protein\nSystem\n' | gmx trjconv -s analysis/pl.tpr -f md.xtc \
-       -o analysis/traj.xtc -pbc mol -center
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> printf 'Protein\nSystem\n' | gmx trjconv -s analysis/pl.tpr -f md.xtc \
+>        -o analysis/traj.xtc -pbc mol -center
+> ```
 
 | opzione / scelta | funzione |
 |---|---|
@@ -70,20 +80,24 @@ il secondo per il calcolo della distanza.
 
 ### Scheletro della proteina
 
-```bash
-printf 'Backbone\nBackbone\n' | gmx rms -s analysis/pl.tpr -f analysis/traj.xtc \
-        -o analysis/rmsd_backbone.xvg -tu ns
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> printf 'Backbone\nBackbone\n' | gmx rms -s analysis/pl.tpr -f analysis/traj.xtc \
+>         -o analysis/rmsd_backbone.xvg -tu ns
+> ```
 
 Si usa il `Backbone` per verificare la stabilità della struttura terziaria
 senza il rumore delle catene laterali superficiali.
 
 ### Ligando rispetto alla proteina
 
-```bash
-printf 'Backbone\nJZ4\n' | gmx rms -s analysis/pl.tpr -f analysis/traj.xtc \
-        -o analysis/rmsd_jz4.xvg -tu ns
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> printf 'Backbone\nJZ4\n' | gmx rms -s analysis/pl.tpr -f analysis/traj.xtc \
+>         -o analysis/rmsd_jz4.xvg -tu ns
+> ```
 
 Nota la scelta intenzionale: **sovrapposizione sul `Backbone` della proteina,
 misura su `JZ4`**. Sovrapporre sul ligando stesso misurerebbe solo la sua
@@ -104,10 +118,12 @@ misurando la fluttuazione attorno alla sua posizione media:
 
 <p align="center"><img src="../img/formula-rmsf.png" width="310" alt="definizione di RMSF"></p>
 
-```bash
-printf 'Protein\n' | gmx rmsf -s analysis/pl.tpr -f analysis/traj.xtc \
-        -o analysis/rmsf_residue.xvg -res
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> printf 'Protein\n' | gmx rmsf -s analysis/pl.tpr -f analysis/traj.xtc \
+>         -o analysis/rmsf_residue.xvg -res
+> ```
 
 L'opzione `-res` calcola la media per residuo.
 
@@ -125,13 +141,15 @@ L'opzione `-res` calcola la media per residuo.
 Verifichiamo ora la domanda iniziale: l'ossidrile di `JZ4` forma davvero un
 legame a idrogeno con `Gln102`?
 
-```bash
-gmx hbond -f analysis/traj.xtc -s analysis/pl.tpr \
-          -r 'resname JZ4' -t 'group Protein' \
-          -num analysis/hbnum.xvg \
-          -dist analysis/hbdist.xvg \
-          -o analysis/hbond.ndx
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx hbond -f analysis/traj.xtc -s analysis/pl.tpr \
+>           -r 'resname JZ4' -t 'group Protein' \
+>           -num analysis/hbnum.xvg \
+>           -dist analysis/hbdist.xvg \
+>           -o analysis/hbond.ndx
+> ```
 
 *Nota:* da GROMACS 2024 `gmx hbond` usa le selezioni `-r` (riferimento) e `-t`
 (bersaglio); la vecchia interfaccia interattiva presente in molti tutorial
@@ -162,9 +180,13 @@ usate** ogni volta che citi la persistenza percentuale di un legame a idrogeno.
 La sezione finale di `hbond.ndx` elenca le terne di indici atomici (**donatore,
 idrogeno, accettore**):
 
-```bash
-sed -n '/hbonds_/,$p' analysis/hbond.ndx
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> sed -n '/hbonds_/,$p' analysis/hbond.ndx
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso sui 5 ns di riferimento** *(non eseguire)*
@@ -176,9 +198,13 @@ sed -n '/hbonds_/,$p' analysis/hbond.ndx
 
 Risali ai nomi atomici in `complex.gro` (l'atomo $n$ si trova alla riga $n+2$):
 
-```bash
-for i in 2624 2636 1571 1616; do awk -v n=$i 'NR==n+2' complex.gro; done
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> for i in 2624 2636 1571 1616; do awk -v n=$i 'NR==n+2' complex.gro; done
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*
@@ -208,35 +234,41 @@ e schema 2D a destra):
 
 Prepara un ambiente Python minimale con `numpy` e `matplotlib`:
 
-```bash
-python3 -m venv ~/mdvenv
-~/mdvenv/bin/pip install --quiet numpy matplotlib
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> python3 -m venv ~/mdvenv
+> ~/mdvenv/bin/pip install --quiet numpy matplotlib
+> ```
 
 Individua i residui entro 0,45 nm dal ligando per evidenziarli nel grafico
 dell'RMSF:
 
-```bash
-gmx select -s analysis/pl.tpr -f analysis/traj.xtc \
-    -select 'same residue as (group "Protein" and within 0.45 of resname JZ4)' \
-    -on analysis/pocket.ndx
-
-~/mdvenv/bin/python - <<'EOF'
-gro = open("complex.gro").read().splitlines()
-resid = [int(l[:5]) for l in gro[2:2 + int(gro[1])]]
-idx = [int(v) for line in open("analysis/pocket.ndx")
-       if not line.startswith("[") for v in line.split()]
-res = sorted({resid[i - 1] for i in idx})
-open("analysis/pocket.txt", "w").write("\n".join(map(str, res)) + "\n")
-print(len(res), "residui delimitano il sito:", res)
-EOF
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx select -s analysis/pl.tpr -f analysis/traj.xtc \
+>     -select 'same residue as (group "Protein" and within 0.45 of resname JZ4)' \
+>     -on analysis/pocket.ndx
+>
+> ~/mdvenv/bin/python - <<'EOF'
+> gro = open("complex.gro").read().splitlines()
+> resid = [int(l[:5]) for l in gro[2:2 + int(gro[1])]]
+> idx = [int(v) for line in open("analysis/pocket.ndx")
+>        if not line.startswith("[") for v in line.split()]
+> res = sorted({resid[i - 1] for i in idx})
+> open("analysis/pocket.txt", "w").write("\n".join(map(str, res)) + "\n")
+> print(len(res), "residui delimitano il sito:", res)
+> EOF
+> ```
 
 Genera la figura a quattro pannelli (`analysis/analysis.png`):
 
-```bash
-~/mdvenv/bin/python ../scripts/plot_analysis.py analysis/
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> ~/mdvenv/bin/python ../scripts/plot_analysis.py analysis/
+> ```
 
 Confronto dei valori tipici fra **250 ps** e **5 ns di riferimento**:
 
@@ -250,10 +282,12 @@ Confronto dei valori tipici fra **250 ps** e **5 ns di riferimento**:
 
 Scarica l'immagine sul tuo computer per ispezionarla:
 
-```bash
-# da un terminale sul tuo portatile (non su Bombina)
-scp <tuo-username>@bombina.deb.unitus.it:~/esercitazione-MD/run/analysis/analysis.png .
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> # da un terminale sul tuo portatile (non su Bombina)
+> scp <tuo-username>@bombina.deb.unitus.it:~/esercitazione-MD/run/analysis/analysis.png .
+> ```
 
 ---
 
@@ -302,10 +336,12 @@ con le catene laterali apolari circostanti (`Phe153`, `Phe114`, `Leu118`,
 In alternativa ai singoli comandi, lo script `analyse.sh` esegue tutta la
 sequenza in un colpo solo:
 
-```bash
-bash ../scripts/analyse.sh ../reference/md_ref.tpr ../reference/md_ref.xtc ref_analysis
-~/mdvenv/bin/python ../scripts/plot_analysis.py ref_analysis/
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> bash ../scripts/analyse.sh ../reference/md_ref.tpr ../reference/md_ref.xtc ref_analysis
+> ~/mdvenv/bin/python ../scripts/plot_analysis.py ref_analysis/
+> ```
 
 `reference/md_ref.tpr` contiene già i soli 2 636 atomi di `Protein_JZ4` e la
 traiettoria è già centrata; i risultati completi per il confronto si trovano in

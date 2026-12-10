@@ -7,10 +7,12 @@ resto mentre il calcolo prosegue.
 
 ## Avviare la simulazione di produzione
 
-```bash
-gmx grompp -f ../mdp/md.mdp -c npt.gro -t npt.cpt -p topol.top -n index.ndx -o md.tpr
-gmx mdrun -deffnm md -nt 2
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx grompp -f ../mdp/md.mdp -c npt.gro -t npt.cpt -p topol.top -n index.ndx -o md.tpr
+> gmx mdrun -deffnm md -nt 2
+> ```
 
 Nota l'assenza di `-r`: in `md.mdp` non è più presente `define = -DPOSRES ...`,
 quindi proteina e ligando si muovono finalmente liberi. Solo da qui in poi la
@@ -72,9 +74,13 @@ LINCS) possiamo portare $\Delta t$ da **0,5 fs** a **2 fs** (un fattore 4×).
 La velocità di una simulazione si misura in **ns/day**, riportata in fondo a
 `md.log`:
 
-```bash
-tail -6 md.log
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> tail -6 md.log
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*
@@ -88,9 +94,11 @@ tail -6 md.log
 Per fare un benchmark rapido senza lanciare l'intera corsa, esegui poche
 migliaia di passi azzerando il cronometro dopo il transitorio iniziale:
 
-```bash
-gmx mdrun -s md.tpr -deffnm bench -nsteps 4000 -resetstep 1000 -nt 4 -noconfout
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx mdrun -s md.tpr -deffnm bench -nsteps 4000 -resetstep 1000 -nt 4 -noconfout
+> ```
 
 ### Dove si spende il tempo di calcolo
 
@@ -164,23 +172,27 @@ Da GROMACS 2024 basta una riga nel `.mdp`:
 
 Puoi misurare subito l'accelerazione (~1,9× a parità di thread):
 
-```bash
-sed -e 's/^dt .*/dt = 0.004/' -e 's/^nsteps .*/nsteps = 62500/' \
-    -e '/^dt/a mass-repartition-factor = 3' ../mdp/md.mdp > md_hmr.mdp
-gmx grompp -f md_hmr.mdp -c npt.gro -t npt.cpt -p topol.top -n index.ndx -o hmr.tpr
-gmx mdrun -s hmr.tpr -deffnm bench_hmr -nsteps 4000 -resetstep 1000 -nt 2 -noconfout
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> sed -e 's/^dt .*/dt = 0.004/' -e 's/^nsteps .*/nsteps = 62500/' \
+>     -e '/^dt/a mass-repartition-factor = 3' ../mdp/md.mdp > md_hmr.mdp
+> gmx grompp -f md_hmr.mdp -c npt.gro -t npt.cpt -p topol.top -n index.ndx -o hmr.tpr
+> gmx mdrun -s hmr.tpr -deffnm bench_hmr -nsteps 4000 -resetstep 1000 -nt 2 -noconfout
+> ```
 
-> **Limite fisico di HMR:** le proprietà di equilibrio e il campionamento
-> conformazionale non cambiano, ma la **cinetica fine degli idrogeni** (spettri
-> vibrazionali, effetti isotopici cinetici, trasferimenti protonici ultraveloci)
-> non è più affidabile e non va calcolata con HMR.
+**Limite fisico di HMR:** le proprietà di equilibrio e il campionamento
+conformazionale non cambiano, ma la **cinetica fine degli idrogeni** (spettri
+vibrazionali, effetti isotopici cinetici, trasferimenti protonici ultraveloci)
+non è più affidabile e non va calcolata con HMR.
 
 #### 3. Vincolare i thread ai core (`-pin on`)
 
-```bash
-gmx mdrun -deffnm md -nt 2 -pin on
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx mdrun -deffnm md -nt 2 -pin on
+> ```
 
 Impedisce al sistema operativo di migrare i thread tra core diversi (evitando
 di invalidare la cache). Se più utenti attivano il pinning sulla stessa
@@ -224,9 +236,11 @@ può superare 100.
 di interruzione, riprendi esattamente dallo stesso stato (posizioni, velocità,
 termostato, barostato e generatore casuale):
 
-```bash
-gmx mdrun -deffnm md -nt 2 -cpi md.cpt
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx mdrun -deffnm md -nt 2 -cpi md.cpt
+> ```
 
 Puoi anche fissare un limite di tempo pulito con `-maxh 0.5` (mezz'ora): il
 programma scrive il checkpoint e chiude ordinatamente invece di essere
@@ -236,10 +250,12 @@ interrotto bruscamente durante la scrittura.
 
 ## Verifica a fine simulazione
 
-```bash
-tail -6 md.log
-ls -la md.xtc
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> tail -6 md.log
+> ls -la md.xtc
+> ```
 
 Dovresti trovare `md.xtc` (~1 MB, 125 fotogrammi di 2 636 atomi). Conserva
 anche `md.tpr`: entrambi sono indispensabili per l'analisi della pagina 08.

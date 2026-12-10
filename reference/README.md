@@ -31,11 +31,13 @@ di imprevisti o per confrontare la statistica su tempi più lunghi.
 
 ## Utilizzo rapido
 
-```bash
-cd ~/esercitazione-MD/run
-bash ../scripts/analyse.sh ../reference/md_ref.tpr ../reference/md_ref.xtc ref_analysis
-~/mdvenv/bin/python ../scripts/plot_analysis.py ref_analysis
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> cd ~/esercitazione-MD/run
+> bash ../scripts/analyse.sh ../reference/md_ref.tpr ../reference/md_ref.xtc ref_analysis
+> ~/mdvenv/bin/python ../scripts/plot_analysis.py ref_analysis
+> ```
 
 ## Che cosa confrontare tra 250 ps e 5 ns
 

@@ -4,7 +4,7 @@
 
 > [!NOTE]
 > **Come leggere i riquadri di questa guida**
-> - **Blocco di codice semplice (`bash`)** → comando da copiare ed eseguire nel terminale su Bombina.
+> - **Riquadro rosso (`Caution` · $\color{#da3633}{\textsf{\textbf{COMMAND}}}$)** → comando da copiare ed eseguire nel terminale su Bombina.
 > - **Riquadro blu (`Note`)** → output atteso dal terminale *(solo verifica, non eseguire)*.
 > - **Riquadro verde (`Tip`)** → estratto o struttura di un file (`.pdb`, `.gro`, `.top`, `.mdp`, *non è un comando*).
 > - **Riquadro viola (`Important`)** → input interattivo o righe da inserire in un file *(non lanciare in bash)*.
@@ -19,9 +19,11 @@ validare un modello 3D a partire dalla sola sequenza, consulta la sezione
 
 ## Accesso a Bombina
 
-```bash
-ssh <tuo-username>@bombina.deb.unitus.it
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> ssh <tuo-username>@bombina.deb.unitus.it
+> ```
 
 Bombina è una singola macchina Linux con 16 core fisici (32 thread hardware),
 123 GB di RAM e **nessuna GPU**. È un vincolo decisivo: la dinamica molecolare
@@ -34,12 +36,14 @@ quasi sempre due soli thread (`-nt 2`).
 
 ## Scaricare i file e preparare la cartella di lavoro
 
-```bash
-git clone https://github.com/Upipp0/esercitazione-MD.git
-cd esercitazione-MD
-mkdir -p run
-cd run
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> git clone https://github.com/Upipp0/esercitazione-MD.git
+> cd esercitazione-MD
+> mkdir -p run
+> cd run
+> ```
 
 Lavorerai sempre dentro `run/`, mantenendo separati i tuoi output dai file
 forniti dal repository.
@@ -49,11 +53,15 @@ forniti dal repository.
 GROMACS non è nel tuo `PATH` di default, ma è gestito come *modulo* da caricare
 quando serve:
 
-```bash
-module use /modules          # percorso dei moduli su Bombina
-module load gromacs/2026.2   # carica GROMACS
-gmx --version | head -20
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> module use /modules          # percorso dei moduli su Bombina
+> module load gromacs/2026.2   # carica GROMACS
+> gmx --version | head -20
+> ```
+
+Risultato atteso:
 
 > [!NOTE]
 > **Output atteso** *(non eseguire)*

@@ -40,10 +40,12 @@ Non è dinamica: non scorre il tempo e non ci sono velocità né temperatura.
 
 ## Eseguire la minimizzazione
 
-```bash
-gmx grompp -f ../mdp/em.mdp -c solv_ions.gro -p topol.top -o em.tpr
-gmx mdrun -deffnm em -nt 2
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx grompp -f ../mdp/em.mdp -c solv_ions.gro -p topol.top -o em.tpr
+> gmx mdrun -deffnm em -nt 2
+> ```
 
 - **Nessun `-maxwarn`:** ora il sistema è neutro; qualunque avviso va letto e
   compreso.
@@ -87,9 +89,11 @@ di ~0,1% sull'energia) perché `gmx genion` posiziona gli ioni in modo casuale:
 
 ## I parametri di `em.mdp`
 
-```bash
-cat ../mdp/em.mdp
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> cat ../mdp/em.mdp
+> ```
 
 ### `integrator = steep`, `emtol = 1000.0`, `emstep = 0.01`
 
@@ -139,9 +143,11 @@ Il metodo **Particle-Mesh Ewald (PME)** scompone ogni carica puntiforme in:
 
 ## Estrarre l'energia potenziale con `gmx energy`
 
-```bash
-gmx energy -f em.edr -o potential.xvg <<< "Potential"
-```
+> [!CAUTION]
+> $\color{#da3633}{\textsf{\textbf{COMMAND}}}$
+> ```bash
+> gmx energy -f em.edr -o potential.xvg <<< "Potential"
+> ```
 
 Il file `.edr` conserva tutte le serie temporali energetiche; useremo lo stesso
 comando alla pagina 06 per verificare temperatura, pressione e densità.
