@@ -855,6 +855,17 @@ export function createChapterExtra(rig: SharedRig): ChapterDef {
       buildScene(ctx);
       setSeqMode('mature');
       bindPicker();
+      rig.panel.setActionHandlers(
+        () => {
+          ctx.audio.playClick();
+          if (selId !== null) ctx.flyTo(focusPoseFor(selId), 1.2);
+        },
+        () => {
+          ctx.audio.playClick();
+          hoverId = null;
+          selectResidue(null, false);
+        },
+      );
     },
     unmount: (ctx) => {
       clearBeat(ctx);
@@ -1075,7 +1086,7 @@ export function createChapterExtra(rig: SharedRig): ChapterDef {
 
           mountFormula(
             ctx.hud.mathSlot,
-            '\\begin{aligned} q_{\\text{netta}} &= +3\\,e \\\\ \\text{His}109/208/218 &\\to \\text{HIE},\\quad \\text{His}144/256 \\to \\text{HID} \\end{aligned}',
+            '\\begin{aligned} q_{\\text{netta}} &= +3\\,e \\\\ \\text{His}109/208/218 &\\to \\text{HIE} \\\\ \\text{His}144/256 &\\to \\text{HID} \\end{aligned}',
             { reveal: true, accent: '#ff7ab6', caption: 'Tautomeri uniformi in entrambi i modelli: cariche confrontabili.' },
           );
 

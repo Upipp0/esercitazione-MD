@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { stripLegacyKatexFonts } from './vite.config';
 
 // Self-contained build: one HTML file, every asset inlined, runnable from file://
 const outDir = fileURLToPath(new URL('./dist-single/', import.meta.url));
@@ -24,7 +25,7 @@ function renameToPresentazione(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [viteSingleFile({ removeViteModuleLoader: true }), renameToPresentazione()],
+  plugins: [stripLegacyKatexFonts(), viteSingleFile({ removeViteModuleLoader: true }), renameToPresentazione()],
   build: {
     outDir: 'dist-single',
     emptyOutDir: true,

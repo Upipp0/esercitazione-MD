@@ -4,6 +4,7 @@
  * (AudioEngine), smoked-glass HUD (HudShell), RCSB-style interactive 3HTB viewer
  * (ProteinViewer + MolecularPicker + SequenceBar), and all 11 story chapters.
  */
+import 'katex/dist/katex.min.css';
 import './style.css';
 import * as THREE from 'three';
 
@@ -95,17 +96,21 @@ const onToolbar = (action: ToolbarAction): void => {
   panel.syncToolbar(viewer.getVisibilityState());
 };
 
+const onCenter3htb = (): void => {
+  audio.playClick();
+  const sel = viewer.getSelected();
+  if (sel !== null) storyRef?.flyTo(viewer.getFocusPose(sel));
+};
+
+const onClear3htb = (): void => {
+  audio.playClick();
+  applySelection(null);
+};
+
 const panel = new SpecimenPanel(hud.rightSlot, {
   onToolbar,
-  onCenter: () => {
-    audio.playClick();
-    const sel = viewer.getSelected();
-    if (sel !== null) storyRef?.flyTo(viewer.getFocusPose(sel));
-  },
-  onClear: () => {
-    audio.playClick();
-    applySelection(null);
-  },
+  onCenter: onCenter3htb,
+  onClear: onClear3htb,
 });
 panel.syncToolbar(viewer.getVisibilityState());
 
@@ -144,6 +149,7 @@ const restore3htbSequence = (): void => {
     storyRef?.flyTo(viewer.getFocusPose(id));
   });
   bindStandard3htbPicker();
+  panel.setActionHandlers(onCenter3htb, onClear3htb);
 };
 restore3htbSequence();
 

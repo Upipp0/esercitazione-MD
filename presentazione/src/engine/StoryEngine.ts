@@ -61,6 +61,8 @@ interface Flight {
 
 const DEFAULT_FOV = 46;
 const WARP_SEC = 2.5;
+/** Calm warp replacement used when reduced motion is active. */
+const CALM_WARP_SEC = 0.45;
 
 const easeInOutCubic = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -73,6 +75,7 @@ export class StoryEngine {
   private busy = false;
   private playPause: (() => void) | null = null;
   private lastHash = '';
+  private reducedMotion = false;
 
   private readonly onKey = (e: KeyboardEvent): void => this.handleKey(e);
   private readonly onHashChange = (): void => {
@@ -104,6 +107,7 @@ export class StoryEngine {
       onChapter: (i) => void this.goTo(i, 0),
       onBeat: (i) => void this.goTo(this.chIdx, i),
       onToggleLecture: () => this.toggleLecture(),
+      onToggleReducedMotion: () => this.toggleReducedMotion(),
       onTogglePresenter: () => this.ctx.hud.togglePresenter(),
       onToggleCommand: () => this.ctx.hud.toggleCommand(),
       onToggleMusic: () => this.toggleMusic(),
@@ -118,6 +122,9 @@ export class StoryEngine {
       onUiClick: () => audio.playClick(),
     });
     this.syncAudioHud();
+
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    this.setReducedMotion(reduced);
 
     space.controls.addEventListener('start', this.onControlsStart);
     window.addEventListener('keydown', this.onKey);
@@ -223,17 +230,26 @@ export class StoryEngine {
         this.busy = true;
         hud.setNavBusy(true);
         this.flight = null;
-        audio.playWarp(reverse);
-        hud.showWarp(reverse);
-        let snapped = false;
-        await space.triggerWarp(WARP_SEC, reverse, (p) => {
-          hud.setWarpProgress(p, reverse);
-          if (!snapped && p >= 0.5) {
-            snapped = true;
-            this.snapTo(pose);
-            space.setStationMood(dest.mood);
-          }
-        });
+        if (this.reducedMotion) {
+          // calm 0.45 s banner flash: no lightspeed streaks, no camera shake
+          hud.showWarp(reverse);
+          await space.triggerWarp(0, reverse, (p) => hud.setWarpProgress(p, reverse));
+          this.snapTo(pose);
+          space.setStationMood(dest.mood);
+          await new Promise<void>((resolve) => window.setTimeout(resolve, CALM_WARP_SEC * 1000));
+        } else {
+          audio.playWarp(reverse);
+          hud.showWarp(reverse);
+          let snapped = false;
+          await space.triggerWarp(WARP_SEC, reverse, (p) => {
+            hud.setWarpProgress(p, reverse);
+            if (!snapped && p >= 0.5) {
+              snapped = true;
+              this.snapTo(pose);
+              space.setStationMood(dest.mood);
+            }
+          });
+        }
         hud.hideWarp();
         this.busy = false;
         hud.setNavBusy(false);
@@ -264,6 +280,21 @@ export class StoryEngine {
     const on = !this.ctx.hud.isLectureMode();
     this.ctx.hud.setLectureMode(on);
     this.ctx.space.setLectureMode(on);
+  }
+
+  toggleReducedMotion(): void {
+    this.setReducedMotion(!this.reducedMotion);
+  }
+
+  private setReducedMotion(on: boolean): void {
+    this.reducedMotion = on;
+    this.ctx.hud.setReducedMotion(on);
+    this.ctx.space.setAutoRotate(!on);
+    if (on && this.flight) {
+      const beat = this.currentBeat;
+      this.flight = null;
+      if (beat) this.snapTo(beat.camera);
+    }
   }
 
   toggleMusic(): void {
@@ -333,6 +364,10 @@ export class StoryEngine {
 
   /** Smooth eased camera flight along an outward-arcing Catmull-Rom rail. */
   flyTo(pose: CameraPose, durationSec?: number): void {
+    if (this.reducedMotion) {
+      this.snapTo(pose);
+      return;
+    }
     const { camera, controls } = this.ctx.space;
     const start = camera.position.clone();
     const end = new THREE.Vector3(pose.pos[0], pose.pos[1], pose.pos[2]);
@@ -425,6 +460,11 @@ export class StoryEngine {
       case 'l':
       case 'L':
         this.toggleLecture();
+        audio.playClick();
+        break;
+      case 'g':
+      case 'G':
+        this.toggleReducedMotion();
         audio.playClick();
         break;
       case 'm':

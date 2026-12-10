@@ -311,7 +311,7 @@ export class SpecimenPanel {
   private readonly handlers: SpecimenPanelHandlers;
 
   constructor(container: HTMLElement, handlers: SpecimenPanelHandlers) {
-    this.handlers = handlers;
+    this.handlers = { ...handlers };
     this.toolbar = el('div', 'mol-toolbar');
     this.toolbar.setAttribute('role', 'toolbar');
     this.toolbar.setAttribute('aria-label', 'Visualizzazione 3D');
@@ -371,6 +371,12 @@ export class SpecimenPanel {
     card.append(head, kind, grid);
     if (info.note) card.append(el('p', 'insp-note', info.note));
     card.append(actions);
+  }
+
+  /** Swap the "Centra vista" / "Deseleziona" callbacks (e.g. MJL specimen in Extra). */
+  setActionHandlers(onCenter: () => void, onClear: () => void): void {
+    this.handlers.onCenter = onCenter;
+    this.handlers.onClear = onClear;
   }
 
   syncToolbar(state: ViewerToolbarState): void {

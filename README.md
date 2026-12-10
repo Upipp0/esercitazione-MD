@@ -72,6 +72,39 @@ Se l'ultimo comando stampa `GROMACS version: 2026.2`, l'ambiente è pronto.
 
 ---
 
+## Presentazione interattiva 3D (*Missione Bombina-IV*)
+
+L'intera esercitazione è disponibile anche come presentazione 3D interattiva,
+contenuta in un unico file HTML autosufficiente.
+
+**Avvio:** fai doppio clic su `presentazione/dist-single/presentazione.html`
+direttamente dal tuo PC. Si apre nel browser senza server e senza connessione
+a internet (modelli 3D, formule e audio sono tutti inclusi nel file).
+
+**Comandi da tastiera principali:**
+
+| Tasto | Azione |
+|---|---|
+| `←` / `→` | passo precedente / successivo |
+| `Shift` + `←` / `→` | capitolo precedente / successivo |
+| `Spazio` | avvia / metti in pausa l'animazione del passo |
+| `R` | riallinea la vista della camera |
+| `L` | modalità aula ad alto contrasto (proiettore) |
+| `P` | note del relatore |
+| `C` | comando Bombina del passo (copiabile) |
+| `M` | musica ambientale on/off |
+| `G` | riduci animazioni e voli della camera |
+
+**Ricostruire il file dai sorgenti** (richiede Node.js):
+
+```bash
+cd presentazione && npm install && npm run build:single
+```
+
+Il risultato viene scritto in `presentazione/dist-single/presentazione.html`.
+
+---
+
 ## Contenuto del repository
 
 | | |
@@ -83,6 +116,7 @@ Se l'ultimo comando stampa `GROMACS version: 2026.2`, l'ambiente è pronto.
 | `reference/` | traiettoria di riferimento da 5 ns già completata con la relativa analisi |
 | `img/` | tutte le figure della guida |
 | `scripts/figure/` | gli script PyMOL e matplotlib che generano le figure |
+| `presentazione/` | presentazione 3D interattiva *Missione Bombina-IV* (sorgenti TypeScript/Three.js e file unico `dist-single/presentazione.html`) |
 
 Tutte le figure molecolari e i grafici provengono direttamente da questi dati
 (PyMOL e matplotlib) e possono essere rigenerati sulla tua traiettoria. Per

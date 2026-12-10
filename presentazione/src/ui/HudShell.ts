@@ -36,6 +36,7 @@ export interface HudHandlers {
   onChapter: (index: number) => void;
   onBeat: (index: number) => void;
   onToggleLecture: () => void;
+  onToggleReducedMotion: () => void;
   onTogglePresenter: () => void;
   onToggleCommand: () => void;
   onToggleMusic: () => void;
@@ -88,6 +89,7 @@ export class HudShell {
   private pills: HTMLButtonElement[] = [];
   private readonly stationBadge: HTMLSpanElement;
   private readonly lectureBtn: HTMLButtonElement;
+  private readonly motionBtn: HTMLButtonElement;
   private readonly presenterBtn: HTMLButtonElement;
   private readonly commandBtn: HTMLButtonElement;
   private readonly musicBtn: HTMLButtonElement;
@@ -118,6 +120,7 @@ export class HudShell {
   private readonly warpBar: HTMLDivElement;
 
   private lecture = false;
+  private reducedMotion = false;
   private presenterOpen = false;
   private commandOpen = false;
 
@@ -136,6 +139,8 @@ export class HudShell {
 
     const right = el('div', 'mission-controls');
     this.lectureBtn = button('hud-btn', 'Aula (L)', 'Modalità aula ad alto contrasto');
+    this.motionBtn = button('hud-btn hud-btn-compact', 'Moto', 'Riduci animazioni e voli camera (G)');
+    this.motionBtn.setAttribute('aria-pressed', 'false');
     this.presenterBtn = button('hud-btn', 'Relatore (P)', 'Note del relatore');
     this.commandBtn = button('hud-btn', 'Comandi (C)', 'Comando Bombina');
     const audioPill = el('div', 'audio-pill');
@@ -149,7 +154,7 @@ export class HudShell {
     this.musicSlider.setAttribute('aria-label', 'Volume musica');
     this.sfxBtn = button('audio-toggle', 'Effetti', 'Effetti sonori');
     audioPill.append(this.musicBtn, this.musicSlider, el('span', 'audio-sep'), this.sfxBtn);
-    right.append(this.lectureBtn, this.presenterBtn, this.commandBtn, audioPill);
+    right.append(this.lectureBtn, this.motionBtn, this.presenterBtn, this.commandBtn, audioPill);
     bar.append(emblem, this.pillNav, station, right);
 
     // ------------------------------------------------------------- story card
@@ -229,6 +234,7 @@ export class HudShell {
     click(this.prevBtn, () => this.handlers.onPrev?.());
     click(this.nextBtn, () => this.handlers.onNext?.());
     click(this.lectureBtn, () => this.handlers.onToggleLecture?.());
+    click(this.motionBtn, () => this.handlers.onToggleReducedMotion?.());
     click(this.presenterBtn, () => this.handlers.onTogglePresenter?.());
     click(this.commandBtn, () => this.handlers.onToggleCommand?.());
     click(pClose, () => this.handlers.onTogglePresenter?.());
@@ -334,6 +340,17 @@ export class HudShell {
 
   isLectureMode(): boolean {
     return this.lecture;
+  }
+
+  setReducedMotion(on: boolean): void {
+    this.reducedMotion = on;
+    document.body.classList.toggle('reduced-motion', on);
+    this.motionBtn.classList.toggle('on', on);
+    this.motionBtn.setAttribute('aria-pressed', String(on));
+  }
+
+  isReducedMotion(): boolean {
+    return this.reducedMotion;
   }
 
   togglePresenter(force?: boolean): boolean {
