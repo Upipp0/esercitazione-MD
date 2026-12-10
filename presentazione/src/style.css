@@ -1437,3 +1437,373 @@ body.lecture-mode .math-card {
   background: rgba(6, 11, 24, 0.92);
   font-size: 1.06em;
 }
+
+/* ================================================================ M4–M7 · interactive chapter controls & consoles */
+.seq-bar[hidden],
+.topo-monitor[hidden] {
+  display: none !important;
+}
+
+.ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ctrl-btn {
+  flex: 1 1 auto;
+  padding: 0.42em 0.78em;
+  border-radius: 9px;
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink);
+  font-size: 0.82em !important;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  transition: background 0.16s, border-color 0.16s, box-shadow 0.16s, transform 0.12s;
+}
+
+.ctrl-btn:hover:not(:disabled) {
+  background: rgba(127, 178, 255, 0.14);
+  border-color: rgba(127, 178, 255, 0.48);
+}
+
+.ctrl-btn.active {
+  color: #ffffff;
+  background: rgba(37, 125, 224, 0.34);
+  border-color: rgba(95, 227, 255, 0.65);
+  box-shadow: 0 0 12px rgba(95, 227, 255, 0.24);
+}
+
+.ctrl-btn.ctrl-accent {
+  color: #f0fbff;
+  background: rgba(0, 184, 148, 0.22);
+  border-color: rgba(0, 184, 148, 0.55);
+}
+
+.ctrl-btn.ctrl-accent:hover:not(:disabled),
+.ctrl-btn.ctrl-accent.active {
+  background: rgba(0, 184, 148, 0.38);
+  border-color: rgba(95, 240, 200, 0.8);
+  box-shadow: 0 0 14px rgba(0, 184, 148, 0.32);
+}
+
+.ctrl-btn.ctrl-danger {
+  color: #ffe3e3;
+  background: rgba(236, 70, 71, 0.18);
+  border-color: rgba(236, 70, 71, 0.55);
+}
+
+.ctrl-btn.ctrl-danger:hover:not(:disabled),
+.ctrl-btn.ctrl-danger.active {
+  background: rgba(236, 70, 71, 0.36);
+  border-color: rgba(255, 118, 118, 0.85);
+  box-shadow: 0 0 14px rgba(236, 70, 71, 0.32);
+}
+
+.ctrl-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0.55em 0.75em;
+  border-radius: 10px;
+  background: rgba(6, 12, 26, 0.55);
+  border: 1px solid rgba(145, 185, 255, 0.18);
+}
+
+.ctrl-slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8em;
+  color: #cbd7ee;
+}
+
+.ctrl-slider-val {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan);
+  font-size: 0.96em;
+  white-space: nowrap;
+}
+
+.ctrl-slider input[type='range'] {
+  width: 100%;
+  margin: 0;
+  height: 16px;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
+.ctrl-callout {
+  padding: 0.55em 0.78em;
+  border-radius: 10px;
+  font-size: 0.83em;
+  line-height: 1.45;
+  border: 1px solid rgba(145, 185, 255, 0.24);
+  background: rgba(15, 28, 56, 0.55);
+  color: #d7e4fb;
+}
+
+.ctrl-callout.tone-ok {
+  border-color: rgba(61, 220, 151, 0.45);
+  background: rgba(0, 184, 148, 0.14);
+  color: #d7fff0;
+}
+
+.ctrl-callout.tone-warn {
+  border-color: rgba(255, 107, 107, 0.55);
+  background: rgba(236, 70, 71, 0.16);
+  color: #ffe2e2;
+}
+
+.ctrl-callout code {
+  padding: 0.05em 0.35em;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.32);
+  font-size: 0.92em;
+}
+
+.metric-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------------------------------------------------------------- Sala Topologia Monitor (Scene 02) */
+.dock-right:has(.topo-monitor) {
+  width: min(365px, 32vw);
+  max-height: calc(100vh - var(--bar-h) - 42px);
+}
+
+.dock-right > .topo-monitor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0.8em 0.9em;
+  border-color: rgba(95, 227, 255, 0.35);
+  background: linear-gradient(180deg, rgba(95, 227, 255, 0.07), transparent 28%), rgba(7, 13, 28, 0.84);
+}
+
+.topo-monitor-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(145, 185, 255, 0.18);
+  font-size: 0.78em;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.topo-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+
+.topo-sub {
+  margin-left: auto;
+  font-size: 0.88em;
+  letter-spacing: 0.03em;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.topo-status {
+  padding: 0.45em 0.65em;
+  border-radius: 8px;
+  background: rgba(5, 11, 24, 0.76);
+  border: 1px solid rgba(145, 185, 255, 0.22);
+  font-size: 0.8em;
+  line-height: 1.4;
+  color: #dce7fa;
+}
+
+.topo-pill {
+  display: inline-block;
+  padding: 0.08em 0.48em;
+  margin-right: 4px;
+  border-radius: 6px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  font-weight: 700;
+  background: rgba(127, 178, 255, 0.18);
+  color: #dbeaff;
+}
+
+.topo-pill.active {
+  background: rgba(244, 114, 48, 0.26);
+  color: #ffd3ba;
+}
+
+.topo-pill.ok {
+  background: rgba(0, 184, 148, 0.25);
+  color: #9ff7df;
+}
+
+.topo-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 54vh;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(160, 190, 255, 0.28) transparent;
+}
+
+.topo-sec {
+  border-radius: 8px;
+  border: 1px solid rgba(145, 185, 255, 0.15);
+  background: rgba(255, 255, 255, 0.025);
+  overflow: hidden;
+  transition: border-color 0.16s, background 0.16s;
+}
+
+.topo-sec.open {
+  border-color: rgba(95, 227, 255, 0.5);
+  background: rgba(37, 125, 224, 0.16);
+}
+
+.topo-sec-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0.42em 0.65em;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 0.8em !important;
+}
+
+.topo-dir {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-weight: 700;
+  color: #eef5ff;
+}
+
+.topo-sec.open .topo-dir {
+  color: var(--cyan);
+}
+
+.topo-clicks {
+  padding: 0.08em 0.5em;
+  border-radius: 999px;
+  font-size: 0.84em;
+  font-weight: 600;
+  color: #ffd6bc;
+  background: rgba(244, 114, 48, 0.22);
+  border: 1px solid rgba(244, 114, 48, 0.45);
+}
+
+.topo-sec-body {
+  padding: 0 0.68em 0.52em;
+  font-size: 0.78em;
+  line-height: 1.4;
+  color: #c5d4ee;
+}
+
+.topo-live-entry {
+  margin: 0;
+  padding: 0.58em 0.68em;
+  border-radius: 9px;
+  background: rgba(2, 6, 16, 0.88);
+  border: 1px solid rgba(0, 184, 148, 0.34);
+  font-family: ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace;
+  font-size: 0.74em;
+  line-height: 1.5;
+  color: #a9f5df;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* ---------------------------------------------------------------- reusable console & quiz widgets (M5–M7) */
+.console-pre {
+  margin: 0;
+  padding: 0.6em 0.72em;
+  border-radius: 9px;
+  background: rgba(2, 6, 16, 0.86);
+  border: 1px solid rgba(145, 185, 255, 0.24);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.76em;
+  line-height: 1.5;
+  color: #d2e6ff;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.console-pre .hl-ok { color: #5ef2c0; font-weight: 700; }
+.console-pre .hl-err { color: #ff7c7c; font-weight: 700; }
+.console-pre .hl-dim { color: #7c8aa8; }
+
+.quiz-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quiz-item {
+  border-radius: 9px;
+  border: 1px solid rgba(145, 185, 255, 0.2);
+  background: rgba(8, 15, 32, 0.66);
+  overflow: hidden;
+}
+
+.quiz-q {
+  width: 100%;
+  padding: 0.5em 0.72em;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 0.82em !important;
+  font-weight: 650;
+  color: #eaf2ff;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quiz-a {
+  padding: 0 0.72em 0.6em;
+  font-size: 0.8em;
+  line-height: 1.45;
+  color: #b7f5df;
+  border-top: 1px solid rgba(145, 185, 255, 0.12);
+}
+
+.traj-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.45em 0.72em;
+  border-radius: 10px;
+  background: rgba(6, 12, 26, 0.72);
+  border: 1px solid rgba(95, 227, 255, 0.3);
+}
+
+.traj-time {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86em;
+  font-weight: 700;
+  color: var(--cyan);
+  min-width: 6.4em;
+}
+
+.traj-bar input[type='range'] {
+  flex: 1 1 auto;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
+body.lecture-mode .topo-monitor {
+  background: rgba(4, 8, 20, 0.94);
+}
