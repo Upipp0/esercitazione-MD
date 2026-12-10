@@ -20,13 +20,15 @@ gmx make_ndx -f solv_ions.gro -o index.ndx
 ```
 
 Dall'elenco dei gruppi mostrati (`1 Protein`, `13 JZ4`, `20 Water_and_ions`),
-digita:
+digita nel prompt interattivo di `make_ndx`:
 
-```
-1 | 13
-name 21 Protein_JZ4
-q
-```
+> [!IMPORTANT]
+> **Input interattivo dentro `gmx make_ndx`** *(non eseguire come comandi bash)*
+> ```text
+> 1 | 13
+> name 21 Protein_JZ4
+> q
+> ```
 
 Il comando unisce proteina e ligando nel gruppo `Protein_JZ4` e salva
 `index.ndx`.
@@ -62,15 +64,17 @@ vincolato non ha conseguenze pratiche.
 di dimensioni fisse mentre il termostato porta e mantiene il sistema a 300 K
 (modellando il bagno termico della soluzione reale).
 
-```
-tcoupl   = v-rescale
-tc-grps  = Protein_JZ4 Water_and_ions
-tau-t    = 0.1 0.1
-ref-t    = 300 300
-pcoupl   = no
-gen-vel  = yes
-gen-temp = 300
-```
+> [!TIP]
+> **Parametri chiave in `nvt.mdp`** *(estratto del file, non è un comando)*
+> ```ini
+> tcoupl   = v-rescale
+> tc-grps  = Protein_JZ4 Water_and_ions
+> tau-t    = 0.1 0.1
+> ref-t    = 300 300
+> pcoupl   = no
+> gen-vel  = yes
+> gen-temp = 300
+> ```
 
 - **`gen-vel = yes`:** genera le velocità iniziali dalla distribuzione di
   Maxwell–Boltzmann a 300 K con seme casuale (per questo repliche diverse
@@ -89,11 +93,13 @@ gen-temp = 300
 gmx energy -f nvt.edr -o temperature.xvg <<< "Temperature"
 ```
 
-```
-Energy              Average   Err.Est.      RMSD   Tot-Drift
------------------------------------------------------------
-Temperature         300.017       0.27   2.93459    1.59394  (K)
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+> Energy              Average   Err.Est.      RMSD   Tot-Drift
+> -----------------------------------------------------------
+> Temperature         300.017       0.27   2.93459    1.59394  (K)
+> ```
 
 ![temperatura e densità](../img/06-equilibratura.png)
 
@@ -121,14 +127,16 @@ lasciando variare il volume della scatola. `gmx solvate` riempie la cella con
 una densità approssimata: un errore anche del 2% sulla densità equivalrebbe a
 simulare la proteina sotto centinaia di bar di pressione.
 
-```
-pcoupl           = c-rescale
-pcoupltype       = isotropic
-tau-p            = 1.0
-ref-p            = 1.0
-compressibility  = 4.5e-5
-refcoord-scaling = com
-```
+> [!TIP]
+> **Parametri chiave in `npt.mdp`** *(estratto del file, non è un comando)*
+> ```ini
+> pcoupl           = c-rescale
+> pcoupltype       = isotropic
+> tau-p            = 1.0
+> ref-p            = 1.0
+> compressibility  = 4.5e-5
+> refcoord-scaling = com
+> ```
 
 - **`pcoupl = c-rescale`:** barostato stocastico di riscalamento della cella
   (Bernetti & Bussi, 2020), analogo a `v-rescale`. Campiona correttamente
@@ -149,12 +157,14 @@ refcoord-scaling = com
 gmx energy -f npt.edr -o pressione_densita.xvg <<< $'Pressure\nDensity\n'
 ```
 
-```
-Energy              Average   Err.Est.      RMSD   Tot-Drift
------------------------------------------------------------
-Pressure            13.7139        9.4   155.118    57.8703  (bar)
-Density             1019.27        0.4   3.63142    2.60341  (kg/m^3)
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+> Energy              Average   Err.Est.      RMSD   Tot-Drift
+> -----------------------------------------------------------
+> Pressure            13.7139        9.4   155.118    57.8703  (bar)
+> Density             1019.27        0.4   3.63142    2.60341  (kg/m^3)
+> ```
 
 - **La pressione istantanea fluttua molto** (±150 bar in una scatola piccola):
   conta solo la media sull'intera finestra (qui compatibile con 1 bar entro

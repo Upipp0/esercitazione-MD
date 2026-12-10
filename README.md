@@ -47,6 +47,14 @@ domanda precisa a cui risponderai alla fine:
 Ogni pagina indica esattamente i comandi da eseguire, l'output atteso e la
 teoria necessaria nel momento in cui serve.
 
+> [!NOTE]
+> **Come leggere i riquadri nella guida**
+> - **Blocco di codice semplice (`bash`)** → comando da copiare ed eseguire nel terminale su Bombina.
+> - **Riquadro blu (`Note`)** → output atteso dal terminale *(solo verifica, non eseguire)*.
+> - **Riquadro verde (`Tip`)** → estratto o struttura di un file (`.pdb`, `.gro`, `.top`, `.mdp`, *non è un comando*).
+> - **Riquadro viola (`Important`)** → input interattivo o righe da inserire in un file *(non lanciare in bash)*.
+> - **Riquadro giallo (`Warning`)** → avviso critico o esempio di comando da **non** eseguire.
+
 ---
 
 ## Configurazione iniziale su Bombina
@@ -64,6 +72,7 @@ gmx --version | head -3
 
 Se l'ultimo comando stampa `GROMACS version: 2026.2`, l'ambiente è pronto.
 
+> [!WARNING]
 > **Bombina non dispone di un gestore di code.** Ogni comando parte subito
 > sugli stessi 32 thread hardware condivisi da tutta l'aula. Rispetta il numero
 > di thread indicato dalla guida (`-nt 2`): occupare l'intera macchina blocca
@@ -77,7 +86,7 @@ Se l'ultimo comando stampa `GROMACS version: 2026.2`, l'ambiente è pronto.
 L'intera esercitazione è disponibile anche come presentazione 3D interattiva,
 contenuta in un unico file HTML autosufficiente.
 
-**Avvio:** fai doppio clic su `presentazione/dist-single/presentazione.html`
+**Avvio:** fai doppio clic su `presentazione/presentazione.html`
 direttamente dal tuo PC. Si apre nel browser senza server e senza connessione
 a internet (modelli 3D, formule e audio sono tutti inclusi nel file).
 
@@ -91,17 +100,9 @@ a internet (modelli 3D, formule e audio sono tutti inclusi nel file).
 | `R` | riallinea la vista della camera |
 | `L` | modalità aula ad alto contrasto (proiettore) |
 | `P` | pannello aiuto e note |
-| `C` | comando Bombina del passo (copiabile) |
+| `C` | comando Bombina del passo (con spiegazione e copia rapida) |
 | `M` | musica ambientale on/off |
 | `G` | riduci animazioni e voli della camera |
-
-**Ricostruire il file dai sorgenti** (richiede Node.js):
-
-```bash
-cd presentazione && npm install && npm run build:single
-```
-
-Il risultato viene scritto in `presentazione/dist-single/presentazione.html`.
 
 ---
 
@@ -112,19 +113,10 @@ Il risultato viene scritto in `presentazione/dist-single/presentazione.html`.
 | `guida/` | le nove pagine dell'esercitazione (00–08) e la sezione extra sulla modellazione |
 | `input/` | struttura `3HTB.pdb`, parametri del ligando e sequenze FASTA di MJL (`mjl_precursor.fasta`, `mjl_mature.fasta`) |
 | `mdp/` | file di configurazione GROMACS commentati per ogni stadio |
-| `scripts/` | script per grafici, analisi e recupero rapido (`catch_up.sh`) |
+| `scripts/` | script per grafici (`plot_analysis.py`), analisi (`analyse.sh`), recupero rapido (`catch_up.sh`) e parametrizzazione ligando (`build_ligand_topology.sh`) |
 | `reference/` | traiettoria di riferimento da 5 ns già completata con la relativa analisi |
 | `img/` | tutte le figure della guida |
-| `scripts/figure/` | gli script PyMOL e matplotlib che generano le figure |
-| `presentazione/` | presentazione 3D interattiva *Missione Bombina-IV* (sorgenti TypeScript/Three.js e file unico `dist-single/presentazione.html`) |
-
-Tutte le figure molecolari e i grafici provengono direttamente da questi dati
-(PyMOL e matplotlib) e possono essere rigenerati sulla tua traiettoria. Per
-esempio:
-
-```bash
-pymol -cq scripts/figure/fig_minimizzazione.py -- run/solv_ions.gro run/em.gro img
-```
+| `presentazione/` | presentazione 3D interattiva *Missione Bombina-IV* (`presentazione.html`, file unico offline) |
 
 **`reference/` è la tua rete di sicurezza.** L'analisi della pagina 08 si
 esegue sulla traiettoria che produci tu; se però la tua corsa fosse in ritardo

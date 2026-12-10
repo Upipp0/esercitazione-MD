@@ -20,13 +20,15 @@ Su due thread servono circa **16 minuti** per 250 ps.
 
 ### Le impostazioni chiave di `md.mdp`
 
-```
-nsteps             = 125000      ; 250 ps con passo dt = 0.002 ps (2 fs)
-nstxout-compressed = 1000        ; salva 1 fotogramma ogni 2 ps -> 125 fotogrammi
-compressed-x-grps  = Protein_JZ4 ; salva solo proteina e ligando
-continuation       = yes
-gen-vel            = no
-```
+> [!TIP]
+> **Parametri chiave in `md.mdp`** *(estratto del file, non è un comando)*
+> ```ini
+> nsteps             = 125000      ; 250 ps con passo dt = 0.002 ps (2 fs)
+> nstxout-compressed = 1000        ; salva 1 fotogramma ogni 2 ps -> 125 fotogrammi
+> compressed-x-grps  = Protein_JZ4 ; salva solo proteina e ligando
+> continuation       = yes
+> gen-vel            = no
+> ```
 
 Salvare il solo gruppo `Protein_JZ4` riduce il file `.xtc` di dodici volte
 (~1 MB invece di 13 MB), scartando il 92% di atomi d'acqua non necessari alle
@@ -74,12 +76,14 @@ La velocità di una simulazione si misura in **ns/day**, riportata in fondo a
 tail -6 md.log
 ```
 
-```
-               Core t (s)   Wall t (s)        (%)
-       Time:     1910.803      955.401      200.0
-                 (ns/day)    (hour/ns)    (ms/step)  (Matom*steps/s)
-Performance:       22.609        1.062        7.643            4.368
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+>                Core t (s)   Wall t (s)        (%)
+>        Time:     1910.803      955.401      200.0
+>                  (ns/day)    (hour/ns)    (ms/step)  (Matom*steps/s)
+> Performance:       22.609        1.062        7.643            4.368
+> ```
 
 Per fare un benchmark rapido senza lanciare l'intera corsa, esegui poche
 migliaia di passi azzerando il cronometro dopo il transitorio iniziale:
@@ -92,18 +96,20 @@ gmx mdrun -s md.tpr -deffnm bench -nsteps 4000 -resetstep 1000 -nt 4 -noconfout
 
 Sopra la riga `Performance`, `md.log` elenca il peso percentuale di ogni fase:
 
-```
- Activity:              Num   Num      Call    Wall time     Giga-Cycles
-                        Ranks Threads  Count      (s)        total sum    %
-----------------------------------------------------------------------------
- Domain decomp.            1   32       1001       1.561       139.899   2.4
- Neighbor search           1   32       1001       2.297       205.848   3.5
- Force                     1   32      50001      36.561      3275.865  56.2
- PME mesh                  1   32      50001      18.958      1698.620  29.2
- NB X/F buffer ops.        1   32     100002       2.473       221.544   3.8
- Update                    1   32      50001       0.966        86.572   1.5
- Constraints               1   32      50003       1.828       163.799   2.8
-```
+> [!NOTE]
+> **Output atteso da `md.log`** *(non eseguire)*
+> ```text
+>  Activity:              Num   Num      Call    Wall time     Giga-Cycles
+>                         Ranks Threads  Count      (s)        total sum    %
+> ----------------------------------------------------------------------------
+>  Domain decomp.            1   32       1001       1.561       139.899   2.4
+>  Neighbor search           1   32       1001       2.297       205.848   3.5
+>  Force                     1   32      50001      36.561      3275.865  56.2
+>  PME mesh                  1   32      50001      18.958      1698.620  29.2
+>  NB X/F buffer ops.        1   32     100002       2.473       221.544   3.8
+>  Update                    1   32      50001       0.966        86.572   1.5
+>  Constraints               1   32      50003       1.828       163.799   2.8
+> ```
 
 **Forze a corto raggio (56%) e griglia PME (29%) assorbono l'85% del tempo**;
 tutto il resto è trascurabile. È lì che conviene agire.
@@ -130,12 +136,12 @@ l'*hyper-threading* sugli stessi 16 core fisici) fa guadagnare appena il **9%**
 di velocità a fronte del doppio dei thread. Dividere la macchina tra molti
 utenti a `-nt 2` garantisce un rendimento complessivo nettamente superiore.
 
-Ricorda sempre la differenza tra le due opzioni:
-
-```bash
-gmx mdrun -ntomp 2    # AVVIA 16 rank x 2 thread = 32 thread totali!
-gmx mdrun -nt 2       # avvia 1 rank x 2 thread = 2 thread totali
-```
+> [!WARNING]
+> **Non confondere `-ntomp` con `-nt`** *(confronto esemplificativo — usa sempre `-nt 2`)*
+> ```diff
+> - gmx mdrun -ntomp 2    # SBAGLIATO: avvia 16 rank x 2 thread = 32 thread totali!
+> + gmx mdrun -nt 2       # CORRETTO: avvia 1 rank x 2 thread = 2 thread totali
+> ```
 
 #### 2. *Hydrogen Mass Repartitioning* (HMR) — raddoppiare il passo a 4 fs
 
@@ -149,10 +155,12 @@ all'equilibrio, ma rallentando abbastanza i moti degli idrogeni da consentire
 
 Da GROMACS 2024 basta una riga nel `.mdp`:
 
-```
-mass-repartition-factor = 3     ; triplica la massa degli idrogeni
-dt                      = 0.004 ; raddoppia il passo temporale
-```
+> [!TIP]
+> **Parametri `.mdp` per HMR** *(non è un comando)*
+> ```ini
+> mass-repartition-factor = 3     ; triplica la massa degli idrogeni
+> dt                      = 0.004 ; raddoppia il passo temporale
+> ```
 
 Puoi misurare subito l'accelerazione (~1,9× a parità di thread):
 

@@ -27,15 +27,15 @@ gmx pdb2gmx -f protein.pdb \
 | `-ff` | campo di forze per la proteina |
 | `-water` | modello d'acqua abbinato |
 
-L'output finale deve riportare:
-
-```
-Now there are 163 residues with 2614 atoms
-There are 7252 dihedrals,  522 impropers, 4751 angles
-          6847 pairs,     2634 bonds and     0 virtual sites
-Total mass 18512.384 a.m.u.
-Total charge 6.000 e
-```
+> [!NOTE]
+> **Output atteso in chiusura di `pdb2gmx`** *(non eseguire)*
+> ```text
+> Now there are 163 residues with 2614 atoms
+> There are 7252 dihedrals,  522 impropers, 4751 angles
+>           6847 pairs,     2634 bonds and     0 virtual sites
+> Total mass 18512.384 a.m.u.
+> Total charge 6.000 e
+> ```
 
 Tre numeri da verificare:
 
@@ -73,22 +73,24 @@ Tre numeri da verificare:
 grep -n '^\[\|^#include' topol.top
 ```
 
-```
-20: ; Include forcefield parameters
-21: #include "amber99sb-ildn.ff/forcefield.itp"
-23: [ moleculetype ]
-27: [ atoms ]
-2807: [ bonds ]
-5444: [ pairs ]
-12294: [ angles ]
-17048: [ dihedrals ]
-24303: [ dihedrals ]
-24830: #include "posre.itp"
-24834: #include "amber99sb-ildn.ff/tip3p.itp"
-24844: #include "amber99sb-ildn.ff/ions.itp"
-24846: [ system ]
-24850: [ molecules ]
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+> 20: ; Include forcefield parameters
+> 21: #include "amber99sb-ildn.ff/forcefield.itp"
+> 23: [ moleculetype ]
+> 27: [ atoms ]
+> 2807: [ bonds ]
+> 5444: [ pairs ]
+> 12294: [ angles ]
+> 17048: [ dihedrals ]
+> 24303: [ dihedrals ]
+> 24830: #include "posre.itp"
+> 24834: #include "amber99sb-ildn.ff/tip3p.itp"
+> 24844: #include "amber99sb-ildn.ff/ions.itp"
+> 24846: [ system ]
+> 24850: [ molecules ]
+> ```
 
 Nonostante le ~25 000 righe, il file si fonda su sei blocchi chiari:
 
@@ -101,11 +103,13 @@ mentre i valori numerici arrivano dagli `#include`. **L'ordine degli
 
 ### `[ moleculetype ]` — definizione di ciascuna specie
 
-```
-[ moleculetype ]
-; Name            nrexcl
-Protein_chain_A     3
-```
+> [!TIP]
+> **Estratto di `topol.top`** *(non è un comando)*
+> ```ini
+> [ moleculetype ]
+> ; Name            nrexcl
+> Protein_chain_A     3
+> ```
 
 Dichiara il tipo molecolare `Protein_chain_A`. `nrexcl 3` impone di **escludere
 le interazioni non legate tra atomi separati da 3 o meno legami covalenti**,
@@ -115,11 +119,13 @@ sezione `[ pairs ]`, in coerenza con la calibrazione dei diedri.
 
 ### `[ atoms ]` — elenco degli atomi
 
-```
-;   nr   type  resnr residue  atom   cgnr     charge       mass
-     1     N3      1    MET      N      1     0.1592      14.01
-     2      H      1    MET     H1      2     0.1984      1.008
-```
+> [!TIP]
+> **Estratto di `topol.top`** *(non è un comando)*
+> ```ini
+> ;   nr   type  resnr residue  atom   cgnr     charge       mass
+>      1     N3      1    MET      N      1     0.1592      14.01
+>      2      H      1    MET     H1      2     0.1984      1.008
+> ```
 
 | campo | significato |
 |---|---|
@@ -134,11 +140,13 @@ In fondo alla sezione il commento `; qtot 6` conferma la carica complessiva +6.
 
 ### `[ bonds ]`, `[ angles ]`, `[ dihedrals ]` e `[ pairs ]`
 
-```
-[ bonds ]
-;  ai    aj funct
-    1     2     1
-```
+> [!TIP]
+> **Estratto di `topol.top`** *(non è un comando)*
+> ```ini
+> [ bonds ]
+> ;  ai    aj funct
+>     1     2     1
+> ```
 
 L'atomo 1 è legato all'atomo 2 tramite funzione `1` (potenziale armonico). Non
 compaiono valori numerici: GROMACS risale ai tipi `N3` e `H` e recupera
@@ -154,14 +162,16 @@ scalate (`[ pairs ]`).
 
 ### `[ system ]` e `[ molecules ]` — l'inventario del sistema
 
-```
-[ system ]
-Protein
-
-[ molecules ]
-; Compound        #mols
-Protein_chain_A     1
-```
+> [!TIP]
+> **Estratto di `topol.top`** *(non è un comando)*
+> ```ini
+> [ system ]
+> Protein
+>
+> [ molecules ]
+> ; Compound        #mols
+> Protein_chain_A     1
+> ```
 
 `[ molecules ]` elenca quali `[ moleculetype ]` compaiono nella scatola e in
 quante copie. **L'ordine delle righe deve coincidere esattamente con l'ordine
@@ -187,24 +197,28 @@ head -3 protein_processed.gro
 tail -2 protein_processed.gro
 ```
 
-```
-                           <- riga 1: titolo libero
- 2614                      <- riga 2: NUMERO DI ATOMI
-    1MET      N    1   0.556  -1.596  -0.893
-  ...
-  163ASN    OC2 2614   0.624  -0.616  -0.140
-   4.06907   4.19267   5.07333     <- ultima riga: VETTORI DELLA SCATOLA
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+>                            <- riga 1: titolo libero
+>  2614                      <- riga 2: NUMERO DI ATOMI
+>     1MET      N    1   0.556  -1.596  -0.893
+>   ...
+>   163ASN    OC2 2614   0.624  -0.616  -0.140
+>    4.06907   4.19267   5.07333     <- ultima riga: VETTORI DELLA SCATOLA
+> ```
 
 Ogni riga di atomo è a formato fisso (con tre colonne opzionali aggiuntive per
 le velocità):
 
-```
-    1MET      N    1   0.556  -1.596  -0.893
-|---||---||----||---||------||------||------|
- 1-5  6-10 11-15 16-20  21-28   29-36   37-44
-resnr resname atom  nr    x       y       z
-```
+> [!TIP]
+> **Struttura di una riga `.gro`** *(schema di riferimento, non è un comando)*
+> ```text
+>     1MET      N    1   0.556  -1.596  -0.893
+> |---||---||----||---||------||------||------|
+>  1-5  6-10 11-15 16-20  21-28   29-36   37-44
+> resnr resname atom  nr    x       y       z
+> ```
 
 | caratteristica | PDB | GRO |
 |---|---|---|

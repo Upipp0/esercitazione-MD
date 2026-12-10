@@ -26,16 +26,15 @@ Il lavoro si articola quindi in due parti:
 
 ## 1. Da dove arrivano i parametri del ligando
 
-I file in `input/` sono stati prodotti con questi due comandi (**non devi
-eseguirli**, sono riportati per trasparenza):
-
-```bash
-# aggiunge i 12 idrogeni mancanti dalla struttura cristallografica
-obabel -ipdb jz4_crystal.pdb -omol2 -O jz4_h.mol2 -h
-
-# assegna i tipi atomici GAFF2 e le cariche parziali AM1-BCC
-acpype -i jz4_h.mol2 -b JZ4 -n 0 -a gaff2 -c bcc
-```
+> [!NOTE]
+> **Comandi di riferimento già eseguiti** *(non devi rilanciarli — i file risultanti sono già pronti in `input/`)*
+> ```bash
+> # aggiunge i 12 idrogeni mancanti dalla struttura cristallografica
+> obabel -ipdb jz4_crystal.pdb -omol2 -O jz4_h.mol2 -h
+>
+> # assegna i tipi atomici GAFF2 e le cariche parziali AM1-BCC
+> acpype -i jz4_h.mol2 -b JZ4 -n 0 -a gaff2 -c bcc
+> ```
 
 Due scelte chiave:
 
@@ -59,20 +58,22 @@ Ispeziona il file generato:
 head -30 ../input/jz4.itp
 ```
 
-```
-[ moleculetype ]
-;name            nrexcl
- JZ4              3
-
-[ atoms ]
-;   nr  type  resi  res  atom  cgnr     charge      mass
-     1   c3     1   JZ4    C4    1    -0.092100     12.01000
-     2   ca     1   JZ4    C7    2    -0.162000     12.01000
-    ...
-    10   oh     1   JZ4   OAB   10    -0.498099     16.00000
-    ...
-    22   ho     1   JZ4   H11   22     0.417000      1.00800 ; qtot 0.000
-```
+> [!NOTE]
+> **Output atteso (`head -30 ../input/jz4.itp`)** *(non eseguire)*
+> ```ini
+> [ moleculetype ]
+> ;name            nrexcl
+>  JZ4              3
+>
+> [ atoms ]
+> ;   nr  type  resi  res  atom  cgnr     charge      mass
+>      1   c3     1   JZ4    C4    1    -0.092100     12.01000
+>      2   ca     1   JZ4    C7    2    -0.162000     12.01000
+>     ...
+>     10   oh     1   JZ4   OAB   10    -0.498099     16.00000
+>     ...
+>     22   ho     1   JZ4   H11   22     0.417000      1.00800 ; qtot 0.000
+> ```
 
 La struttura è identica a quella della pagina 02: 22 atomi (10 pesanti + 12
 idrogeni), carica netta nulla, e le cariche parziali più elevate localizzate
@@ -108,64 +109,74 @@ molecola). Copiali nella tua cartella `run/`:
 cp ../input/jz4_atomtypes.itp ../input/jz4.itp ../input/posre_jz4.itp .
 ```
 
-Apri `topol.top`, individua all'inizio:
+Apri `topol.top`, individua all'inizio queste righe:
 
-```
-; Include forcefield parameters
-#include "amber99sb-ildn.ff/forcefield.itp"
-```
+> [!TIP]
+> **Posizione in `topol.top`** *(non è un comando)*
+> ```ini
+> ; Include forcefield parameters
+> #include "amber99sb-ildn.ff/forcefield.itp"
+> ```
 
-e aggiungi **subito sotto**:
+e aggiungi **subito sotto** dentro `topol.top`:
 
-```
-; Tipi atomici del ligando -- devono precedere ogni [ moleculetype ]
-#include "jz4_atomtypes.itp"
-```
+> [!IMPORTANT]
+> **Righe da inserire in `topol.top`** *(modifica nel file, non lanciare nel terminale)*
+> ```ini
+> ; Tipi atomici del ligando -- devono precedere ogni [ moleculetype ]
+> #include "jz4_atomtypes.itp"
+> ```
 
-> **Attenzione al numero atomico (`at.num`).** `acpype` omette spesso la terza
-> colonna (`at.num`) in `[ atomtypes ]`. La dinamica gira lo stesso (usa massa
-> e parametri di Lennard-Jones), ma programmi di analisi come `gmx hbond` non
-> riconoscono gli elementi e riportano `0 acceptors and 0 donors` per un gruppo
-> `–OH`! Nel file `jz4_atomtypes.itp` fornito la colonna è già stata integrata
-> (`C=6`, `N=7`, `O=8`, `H=1`, `P=15`, `S=16`): ricordati di farlo sempre
-> quando generi topologie con `acpype`.
+**Attenzione al numero atomico (`at.num`).** `acpype` omette spesso la terza
+colonna (`at.num`) in `[ atomtypes ]`. La dinamica gira lo stesso (usa massa
+e parametri di Lennard-Jones), ma programmi di analisi come `gmx hbond` non
+riconoscono gli elementi e riportano `0 acceptors and 0 donors` per un gruppo
+`–OH`! Nel file `jz4_atomtypes.itp` fornito la colonna è già stata integrata
+(`C=6`, `N=7`, `O=8`, `H=1`, `P=15`, `S=16`): ricordati di farlo sempre
+quando generi topologie con `acpype`.
 
 ### b. La molecola del ligando e i suoi vincoli posizionali
 
-In basso in `topol.top`, trova:
+In basso in `topol.top`, individua queste righe:
 
-```
-; Include water topology
-#include "amber99sb-ildn.ff/tip3p.itp"
-```
+> [!TIP]
+> **Posizione in `topol.top`** *(non è un comando)*
+> ```ini
+> ; Include water topology
+> #include "amber99sb-ildn.ff/tip3p.itp"
+> ```
 
-e inserisci **immediatamente prima**:
+e inserisci **immediatamente prima** dentro `topol.top`:
 
-```
-; Il ligando
-#include "jz4.itp"
-
-#ifdef POSRES_LIG
-#include "posre_jz4.itp"
-#endif
-```
+> [!IMPORTANT]
+> **Righe da inserire in `topol.top`** *(modifica nel file, non lanciare nel terminale)*
+> ```ini
+> ; Il ligando
+> #include "jz4.itp"
+>
+> #ifdef POSRES_LIG
+> #include "posre_jz4.itp"
+> #endif
+> ```
 
 Il blocco `#ifdef` resta inattivo finché non viene definito `-DPOSRES_LIG` nel
 file `.mdp` (pagina 06), vincolando i dieci atomi pesanti del ligando.
 
-Infine, aggiorna `[ molecules ]` in fondo a `topol.top`:
+Infine, aggiorna la sezione `[ molecules ]` in fondo a `topol.top`:
 
-```
-[ molecules ]
-; Compound        #mols
-Protein_chain_A     1
-JZ4                 1
-```
+> [!IMPORTANT]
+> **Sezione `[ molecules ]` aggiornata in `topol.top`** *(modifica nel file, non è un comando)*
+> ```ini
+> [ molecules ]
+> ; Compound        #mols
+> Protein_chain_A     1
+> JZ4                 1
+> ```
 
-> **L'ordine in `[ molecules ]` deve rispecchiare esattamente l'ordine degli
-> atomi nel `.gro`.** Prima la proteina, poi il ligando: invertire l'uno senza
-> l'altro porta GROMACS ad applicare i parametri della proteina agli atomi del
-> ligando.
+**Ordine vincolante:** l'ordine in `[ molecules ]` deve rispecchiare esattamente
+l'ordine degli atomi nel `.gro`. Prima la proteina, poi il ligando: invertire
+l'uno senza l'altro porta GROMACS ad applicare i parametri della proteina agli
+atomi del ligando.
 
 Controlla la struttura finale degli `#include`:
 
@@ -173,17 +184,19 @@ Controlla la struttura finale degli `#include`:
 grep -n '#include\|^\[ molecule' topol.top
 ```
 
-```
-21:#include "amber99sb-ildn.ff/forcefield.itp"
-24:#include "jz4_atomtypes.itp"             <- prima del primo [ moleculetype ]
-26:[ moleculetype ]                         <- proteina
-24833:#include "posre.itp"
-24837:#include "jz4.itp"                    <- ligando, dopo la proteina
-24840:#include "posre_jz4.itp"
-24844:#include "amber99sb-ildn.ff/tip3p.itp"
-24854:#include "amber99sb-ildn.ff/ions.itp"
-24860:[ molecules ]
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+> 21:#include "amber99sb-ildn.ff/forcefield.itp"
+> 24:#include "jz4_atomtypes.itp"             <- prima del primo [ moleculetype ]
+> 26:[ moleculetype ]                         <- proteina
+> 24833:#include "posre.itp"
+> 24837:#include "jz4.itp"                    <- ligando, dopo la proteina
+> 24840:#include "posre_jz4.itp"
+> 24844:#include "amber99sb-ildn.ff/tip3p.itp"
+> 24854:#include "amber99sb-ildn.ff/ions.itp"
+> 24860:[ molecules ]
+> ```
 
 ### c. Unire le coordinate in `complex.gro`
 
@@ -208,12 +221,14 @@ sed -n '2615,2618p' complex.gro              # giunzione proteina / ligando
 tail -1 complex.gro                          # vettori della scatola
 ```
 
-```
-  163ASN    OC1 2613   0.566  -0.780  -0.053
-  163ASN    OC2 2614   0.624  -0.616  -0.140
-  164JZ4     C4 2615   2.429  -2.412  -0.007
-  164JZ4     C7 2616   2.155  -2.721  -0.411
-```
+> [!NOTE]
+> **Output atteso alla giunzione proteina / ligando (`sed -n '2615,2618p' complex.gro`)** *(non eseguire)*
+> ```text
+>   163ASN    OC1 2613   0.566  -0.780  -0.053
+>   163ASN    OC2 2614   0.624  -0.616  -0.140
+>   164JZ4     C4 2615   2.429  -2.412  -0.007
+>   164JZ4     C7 2616   2.155  -2.721  -0.411
+> ```
 
 Gli atomi pesanti di `input/jz4.gro` conservano le coordinate cristallografiche
 originali, quindi il ligando si trova esattamente nella cavità del cristallo.

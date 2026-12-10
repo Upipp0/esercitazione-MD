@@ -33,10 +33,12 @@ cp ../input/3HTB.pdb .
 head -5 3HTB.pdb
 ```
 
-```
-HEADER    HYDROLASE                               11-JUN-09   3HTB
-TITLE     2-PROPYLPHENOL IN COMPLEX WITH T4 LYSOZYME L99A/M102Q
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+> HEADER    HYDROLASE                               11-JUN-09   3HTB
+> TITLE     2-PROPYLPHENOL IN COMPLEX WITH T4 LYSOZYME L99A/M102Q
+> ```
 
 Si tratta di una struttura cristallografica a raggi X (risoluzione 1,9 Å).
 Verifichiamo tutto ciò che contiene:
@@ -46,12 +48,14 @@ grep -c '^ATOM'   3HTB.pdb      # 1364 -- atomi della proteina
 grep '^HETATM' 3HTB.pdb | cut -c18-20 | sort | uniq -c
 ```
 
-```
-      4 BME
-    220 HOH
-     10 JZ4
-     10 PO4
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+>       4 BME
+>     220 HOH
+>      10 JZ4
+>      10 PO4
+> ```
 
 Oltre alla proteina, il file include **220 molecole d'acqua cristallografiche**,
 **due ioni fosfato** (`PO4`) e un **β-mercaptoetanolo** (`BME`) provenienti dal
@@ -64,14 +68,16 @@ Il formato PDB è **a colonne fisse**: il significato di ogni campo dipende
 dalla sua posizione di colonna, non dagli spazi separatori. Per questo in
 `awk`/`cut` si selezionano gli intervalli di colonne.
 
-```
-HETATM 1385  OAB JZ4 A 167      23.412 -23.536  -4.342  1.00 13.88           O
-|----| |---| |--||--|||---|     |-----| |-----| |-----| |--| |---|           ||
-1-6    7-11  13-16 18-20 23-26  31-38   39-46   47-54   55-60 61-66          77-78
-record seriale nome  resName     x       y       z       occ   B-factor      elemento
-             altLoc┘  │chainID┘
-                      resSeq
-```
+> [!TIP]
+> **Struttura di una riga PDB** *(schema di riferimento, non è un comando)*
+> ```text
+> HETATM 1385  OAB JZ4 A 167      23.412 -23.536  -4.342  1.00 13.88           O
+> |----| |---| |--||--|||---|     |-----| |-----| |-----| |--| |---|           ||
+> 1-6    7-11  13-16 18-20 23-26  31-38   39-46   47-54   55-60 61-66          77-78
+> record seriale nome  resName     x       y       z       occ   B-factor      elemento
+>              altLoc┘  │chainID┘
+>                       resSeq
+> ```
 
 | colonne | campo | significato |
 |---|---|---|
@@ -103,11 +109,13 @@ informazioni.
 grep '^ATOM' 3HTB.pdb | cut -c17 | sort | uniq -c
 ```
 
-```
-   1236
-     64 A
-     64 B
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+>    1236
+>      64 A
+>      64 B
+> ```
 
 Sessantaquattro atomi compaiono due volte (etichettati `A` e `B` in colonna 17):
 nel cristallo, alcune catene laterali flessibili popolano due orientazioni
@@ -123,10 +131,12 @@ lasciare entrambi farebbe fallire `pdb2gmx` con un errore di atomo duplicato.
 grep '^ATOM' 3HTB.pdb | awk 'substr($0,17,1)!=" "' | cut -c18-27 | sort -u
 ```
 
-```
-ARG A 154   ARG A  80   ARG A  96   ASN A  68   ASP A  72
-GLN A 102   LYS A 147   MET A   1   THR A  21   TYR A  24
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+> ARG A 154   ARG A  80   ARG A  96   ASN A  68   ASP A  72
+> GLN A 102   LYS A 147   MET A   1   THR A  21   TYR A  24
+> ```
 
 Anche **`Gln102`** — proprio il residuo chiave del nostro studio — presenta due
 conformeri. Partiamo dal conformero `A`; durante la dinamica la catena laterale

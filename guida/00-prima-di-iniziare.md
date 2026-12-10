@@ -2,10 +2,18 @@
 
 **Tempo: 20 minuti.**
 
-> Questa pagina apre l'esercitazione pratica di dinamica molecolare sul
-> complesso lisozima T4 + 2-propilfenolo. Se vuoi prima vedere come costruire e
-> validare un modello 3D a partire dalla sola sequenza, consulta la sezione
-> [Extra — Modellazione molecolare](extra-modellazione-molecolare.md).
+> [!NOTE]
+> **Come leggere i riquadri di questa guida**
+> - **Blocco di codice semplice (`bash`)** → comando da copiare ed eseguire nel terminale su Bombina.
+> - **Riquadro blu (`Note`)** → output atteso dal terminale *(solo verifica, non eseguire)*.
+> - **Riquadro verde (`Tip`)** → estratto o struttura di un file (`.pdb`, `.gro`, `.top`, `.mdp`, *non è un comando*).
+> - **Riquadro viola (`Important`)** → input interattivo o righe da inserire in un file *(non lanciare in bash)*.
+> - **Riquadro giallo (`Warning`)** → avviso importante o esempio di comando da **non** eseguire.
+
+Questa pagina apre l'esercitazione pratica di dinamica molecolare sul
+complesso lisozima T4 + 2-propilfenolo. Se vuoi prima vedere come costruire e
+validare un modello 3D a partire dalla sola sequenza, consulta la sezione
+[Extra — Modellazione molecolare](extra-modellazione-molecolare.md).
 
 ---
 
@@ -47,16 +55,16 @@ module load gromacs/2026.2   # carica GROMACS
 gmx --version | head -20
 ```
 
-Output atteso:
-
-```
-GROMACS version:     2026.2
-Precision:           mixed
-MPI library:         thread_mpi
-OpenMP support:      enabled
-GPU support:         disabled
-SIMD instructions:   AVX_512
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+> GROMACS version:     2026.2
+> Precision:           mixed
+> MPI library:         thread_mpi
+> OpenMP support:      enabled
+> GPU support:         disabled
+> SIMD instructions:   AVX_512
+> ```
 
 Due righe meritano attenzione e torneranno alla pagina 07: `GPU support:
 disabled` è il nostro vincolo hardware; `SIMD instructions: AVX_512` è il lato
@@ -64,6 +72,7 @@ positivo, perché consente a ciascun core di eseguire sedici operazioni
 aritmetiche in parallelo, rendendo la simulazione su CPU lenta ma comunque
 praticabile.
 
+> [!IMPORTANT]
 > Se apri un nuovo terminale dovrai ricaricare il modulo eseguendo di nuovo
 > entrambe le righe `module`.
 

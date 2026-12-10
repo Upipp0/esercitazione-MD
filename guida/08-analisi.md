@@ -34,9 +34,11 @@ nel tuo `md.xtc`:
 printf 'Protein_JZ4\n' | gmx convert-tpr -s md.tpr -n index.ndx -o analysis/pl.tpr
 ```
 
-```
-Will write subset Protein_JZ4 of original tpx containing 2636 atoms
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+> Will write subset Protein_JZ4 of original tpx containing 2636 atoms
+> ```
 
 Poi ricomponiamo le molecole intere e centriamo la proteina in ogni fotogramma:
 
@@ -131,16 +133,16 @@ gmx hbond -f analysis/traj.xtc -s analysis/pl.tpr \
           -o analysis/hbond.ndx
 ```
 
-> Da GROMACS 2024 `gmx hbond` usa le selezioni `-r` (riferimento) e `-t`
-> (bersaglio); la vecchia interfaccia interattiva presente in molti tutorial
-> online è stata rinominata `gmx hbond-legacy`.
+*Nota:* da GROMACS 2024 `gmx hbond` usa le selezioni `-r` (riferimento) e `-t`
+(bersaglio); la vecchia interfaccia interattiva presente in molti tutorial
+online è stata rinominata `gmx hbond-legacy`.
 
-Output atteso:
-
-```
-Selection 'resname JZ4' has 1 acceptors and 1 donors.
-Selection 'Protein' has 480 acceptors and 255 donors.
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+> Selection 'resname JZ4' has 1 acceptors and 1 donors.
+> Selection 'Protein' has 480 acceptors and 255 donors.
+> ```
 
 L'unico donatore/accettore su `JZ4` è l'ossidrile `OAB–H11` (se ottenessi `0` e
 `0`, manca `at.num` in `jz4_atomtypes.itp`: vedi pagina 03).
@@ -164,13 +166,13 @@ idrogeno, accettore**):
 sed -n '/hbonds_/,$p' analysis/hbond.ndx
 ```
 
-Sui 5 ns di riferimento compaiono due accettori:
-
-```
-[ hbonds_resname JZ4-Protein ]
-   2624   2636   1571
-   2624   2636   1616
-```
+> [!NOTE]
+> **Output atteso sui 5 ns di riferimento** *(non eseguire)*
+> ```text
+> [ hbonds_resname JZ4-Protein ]
+>    2624   2636   1571
+>    2624   2636   1616
+> ```
 
 Risali ai nomi atomici in `complex.gro` (l'atomo $n$ si trova alla riga $n+2$):
 
@@ -178,12 +180,14 @@ Risali ai nomi atomici in `complex.gro` (l'atomo $n$ si trova alla riga $n+2$):
 for i in 2624 2636 1571 1616; do awk -v n=$i 'NR==n+2' complex.gro; done
 ```
 
-```
-  164JZ4    OAB 2624   2.341  -2.354  -0.434   <- donatore: ossidrile di JZ4
-  164JZ4    H11 2636   2.374  -2.321  -0.516   <- idrogeno: H11 di JZ4
-   99ALA      O 1571   2.129  -2.235  -0.679   <- accettore: carbonile di Ala99
-  102GLN    OE1 1616   2.410  -2.167  -0.260   <- accettore: carbonile di Gln102
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+>   164JZ4    OAB 2624   2.341  -2.354  -0.434   <- donatore: ossidrile di JZ4
+>   164JZ4    H11 2636   2.374  -2.321  -0.516   <- idrogeno: H11 di JZ4
+>    99ALA      O 1571   2.129  -2.235  -0.679   <- accettore: carbonile di Ala99
+>   102GLN    OE1 1616   2.410  -2.167  -0.260   <- accettore: carbonile di Gln102
+> ```
 
 Senza aver fornito alcun suggerimento a `gmx hbond`, il programma individua
 esattamente **i due residui introdotti per mutagenesi (`Gln102` e `Ala99`)**.

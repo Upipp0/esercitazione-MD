@@ -17,6 +17,12 @@ __pycache__/
 *.pyc
 venv/
 
-# presentazione WebGL build artifacts (keep dist-single/presentazione.html tracked)
-presentazione/node_modules/
-presentazione/dist/
+# Materiale di sviluppo locale (non necessario all'esercitazione; su GitHub
+# resta solo il file HTML autonomo presentazione/presentazione.html)
+.agent-sync/
+*_PRESENTAZIONE_3D.md
+presentazione/*
+!presentazione/presentazione.html
+scripts/baker/
+scripts/build_presentation_data.py
+scripts/figure/

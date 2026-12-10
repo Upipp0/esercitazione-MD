@@ -51,6 +51,7 @@ gmx mdrun -deffnm em -nt 2
   (`em.gro`, `em.edr`, `em.log`, `em.trr`).
 - **`-nt 2`:** usa esattamente **due thread totali**.
 
+> [!WARNING]
 > **Usa `-nt`, non `-ntomp`.** Su una macchina condivisa la differenza è
 > critica: `-ntomp 2` fissa 2 thread OpenMP *per rank MPI*, lasciando a `mdrun`
 > la libertà di avviare 16 rank (32 thread totali = l'intera Bombina!). `-nt 2`
@@ -58,15 +59,17 @@ gmx mdrun -deffnm em -nt 2
 
 Dopo pochi secondi compare il riepilogo:
 
-```
-Steepest Descents converged to Fmax < 1000 in 778 steps
-Potential Energy  = -5.2527219e+05
-Maximum force     =  9.8748755e+02 on atom 1709
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+> Steepest Descents converged to Fmax < 1000 in 778 steps
+> Potential Energy  = -5.2527219e+05
+> Maximum force     =  9.8748755e+02 on atom 1709
+> ```
 
-> I tuoi valori differiranno leggermente (di qualche centinaio di passi e di
-> ~0,1% sull'energia) perché `gmx genion` posiziona gli ioni in modo casuale:
-> è del tutto normale.
+*Nota:* i tuoi valori differiranno leggermente (di qualche centinaio di passi e
+di ~0,1% sull'energia) perché `gmx genion` posiziona gli ioni in modo casuale:
+è del tutto normale.
 
 ### Come leggere il risultato
 

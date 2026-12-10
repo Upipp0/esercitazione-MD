@@ -102,6 +102,7 @@ di un inibitore nel sito attivo.
 - **Modalità:** invio della sequenza matura (268 aa) su **SWISS-MODEL** in
   modalità *User-Template*, imponendo `4TGL` come stampo.
 
+> [!IMPORTANT]
 > **Controllo di qualità prima di inviare lo stampo.** Verificare sempre che il
 > file PDB dello stampo contenga **tutti gli atomi pesanti** e non solo la
 > traccia dei Cα (come accade per esempio in PDB `5TGL`, inutilizzabile per
@@ -119,6 +120,7 @@ esponendo nettamente la fessura catalitica al solvente e ai futuri substrati.
 Prima di mettere il modello in acqua, occorre controllare la chimica dei
 residui ionizzabili e dei legami covalenti interni.
 
+> [!WARNING]
 > **Trappola frequente: perché la protonazione automatica può sbagliare.**
 > Lasciando scegliere a `gmx pdb2gmx` in base alla sola geometria locale dei
 > legami a idrogeno, `His144` veniva assegnata come doppiamente protonata

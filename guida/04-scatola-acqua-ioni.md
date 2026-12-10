@@ -47,14 +47,14 @@ gmx editconf -f complex.gro -o box.gro -c -d 1.0 -bt dodecahedron
 | `-d 1.0` | garantisce almeno 1,0 nm di margine tra il soluto e le facce |
 | `-bt dodecahedron` | imposta una cella a dodecaedro rombico |
 
-Output atteso:
-
-```
-    system size :  4.069  4.192  5.073 (nm)
-    diameter    :  5.849               (nm)
-new box vectors :  7.849  7.849  7.849 (nm)
-new box volume  : 341.95               (nm^3)
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+>     system size :  4.069  4.192  5.073 (nm)
+>     diameter    :  5.849               (nm)
+> new box vectors :  7.849  7.849  7.849 (nm)
+> new box volume  : 341.95               (nm^3)
+> ```
 
 ![la scatola, prima e dopo il solvente](../img/04-scatola.png)
 
@@ -87,9 +87,11 @@ gmx solvate -cp box.gro -cs spc216.gro -o solv.gro -p topol.top
 | `-cs` | blocco pre-equilibrato di 216 acque (`spc216.gro`), replicato e ritagliato per riempire la cella |
 | `-p` | topologia `topol.top`, aggiornata automaticamente in `[ molecules ]` |
 
-```
-Adding line for 10294 solvent molecules with resname (SOL) to topology file
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+> Adding line for 10294 solvent molecules with resname (SOL) to topology file
+> ```
 
 Verifica l'aggiornamento di `topol.top`:
 
@@ -97,17 +99,19 @@ Verifica l'aggiornamento di `topol.top`:
 tail -5 topol.top
 ```
 
-```
-[ molecules ]
-; Compound        #mols
-Protein_chain_A     1
-JZ4                 1
-SOL             10294
-```
+> [!NOTE]
+> **Output atteso (`tail -5 topol.top`)** *(non eseguire)*
+> ```ini
+> [ molecules ]
+> ; Compound        #mols
+> Protein_chain_A     1
+> JZ4                 1
+> SOL             10294
+> ```
 
-> `spc216.gro` fornisce solo le *coordinate* iniziali delle acque; i *parametri
-> fisici* applicati restano quelli di `tip3p.itp` inclusi in `topol.top`
-> (pagina 02).
+*Nota:* `spc216.gro` fornisce solo le *coordinate* iniziali delle acque; i
+*parametri fisici* applicati restano quelli di `tip3p.itp` inclusi in
+`topol.top` (pagina 02).
 
 ---
 
@@ -143,9 +147,11 @@ echo SOL | gmx genion -s ions.tpr -o solv_ions.gro -p topol.top \
 | `-conc 0.15` | aggiunge ulteriore NaCl fino a 0,15 mol/L |
 | `echo SOL \|` | indica al comando di sostituire solo molecole di solvente (`SOL`) |
 
-```
-Replacing 68 solute molecules in topology file (topol.top) by 31 NA and 37 CL ions.
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+> ```text
+> Replacing 68 solute molecules in topology file (topol.top) by 31 NA and 37 CL ions.
+> ```
 
 I 37 ioni Cl⁻ corrispondono a 31 coppie di sale più 6 controioni per bilanciare
 il +6 della proteina. Verifica i conteggi finali:
@@ -155,17 +161,23 @@ tail -6 topol.top
 sed -n 2p solv_ions.gro
 ```
 
-```
-[ molecules ]
-Protein_chain_A     1
-JZ4                 1
-SOL             10226
-NA                 31
-CL                 37
-```
-```
-33382
-```
+> [!NOTE]
+> **Output atteso** *(non eseguire)*
+>
+> Da `tail -6 topol.top`:
+> ```ini
+> [ molecules ]
+> Protein_chain_A     1
+> JZ4                 1
+> SOL             10226
+> NA                 31
+> CL                 37
+> ```
+>
+> Da `sed -n 2p solv_ions.gro`:
+> ```text
+> 33382
+> ```
 
 **33 382 atomi totali**, di cui solo l'8% (2 636) appartiene al complesso
 proteina–ligando: il costo computazionale della MD è dominato dal solvente.
