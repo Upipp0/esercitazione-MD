@@ -1555,6 +1555,9 @@ body.lecture-mode .seq-title {
   transform-origin: 50% 50%;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
+  /* near-opaque panel: skip the .glass backdrop blur (no visible gain, real GPU cost on projector laptops) */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   color: var(--ink);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
