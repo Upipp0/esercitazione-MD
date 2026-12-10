@@ -24,6 +24,9 @@ import type { SharedRig } from './chapters/shared';
 import { createChapter00, createIntroChapter } from './chapters/ch00_intro_ff';
 import { createChapter01 } from './chapters/ch01_structure';
 import { createChapter02 } from './chapters/ch02_topology';
+import { createChapter03 } from './chapters/ch03_ligand';
+import { createChapter04 } from './chapters/ch04_pbc_box';
+import { createChapter05 } from './chapters/ch05_em_pme';
 
 // ----------------------------------------------------------------------------- data
 const data = loadPresentationData();
@@ -165,69 +168,8 @@ const rig: SharedRig = {
   restore3htbSequence,
 };
 
-// ----------------------------------------------------------------------------- placeholder stations (M5–M7)
+// ----------------------------------------------------------------------------- placeholder stations (M6–M7)
 const placeholderChapters: ChapterDef[] = [
-  {
-    id: '03',
-    shortLabel: '03',
-    title: 'Inserire il ligando',
-    stationName: 'Fucina del Ligando',
-    mood: 'forge',
-    mount: () => rig.setStandard3htb(true),
-    beats: [
-      {
-        id: 'jz4',
-        title: 'Forgiare JZ4',
-        bodyHtml:
-          '<p>Dai 10 atomi pesanti cristallografici Open Babel aggiunge gli idrogeni; <em>acpype</em> con GAFF2 e cariche AM1-BCC ' +
-          'genera la topologia del ligando.</p><p>L\'ordine degli <code>#include</code> in <code>topol.top</code> è decisivo.</p>',
-        presenterNote: 'Errore tipico: [ atomtypes ] dopo [ moleculetype ] → «Atomtype c3 not found».',
-        bombinaCmd: 'obabel -ipdb jz4_crystal.pdb -omol2 -O jz4_h.mol2 -h\nacpype -i jz4_h.mol2 -b JZ4 -n 0 -a gaff2 -c bcc',
-        camera: pose(nearPoint(pocketTarget, -20, 6, 24), pocketTarget, 38),
-      },
-    ],
-  },
-  {
-    id: '04',
-    shortLabel: '04',
-    title: 'Scatola, acqua e ioni',
-    stationName: 'Stanza Olografica PBC',
-    mood: 'hologram',
-    mount: () => rig.setStandard3htb(true),
-    beats: [
-      {
-        id: 'box',
-        title: 'Contenimento periodico',
-        bodyHtml:
-          '<p>Il complesso viene centrato in un <strong>dodecaedro rombico</strong> a 1,0 nm dai bordi, riempito di acqua TIP3P ' +
-          'e neutralizzato con ioni Na⁺/Cl⁻.</p>',
-        presenterNote: 'Dodecaedro vs cubo: circa −29% di volume, migliaia di acque in meno.',
-        bombinaCmd:
-          'gmx editconf -f complex.gro -o box.gro -c -d 1.0 -bt dodecahedron\ngmx solvate -cp box.gro -cs spc216.gro -o solv.gro -p topol.top\ngmx grompp -f ../mdp/ions.mdp -c solv.gro -p topol.top -o ions.tpr -maxwarn 1',
-        camera: pose([0, 34, 70]),
-      },
-    ],
-  },
-  {
-    id: '05',
-    shortLabel: '05',
-    title: 'Minimizzazione dell\'energia',
-    stationName: 'Nucleo Energetico',
-    mood: 'energy',
-    mount: () => rig.setStandard3htb(true),
-    beats: [
-      {
-        id: 'em',
-        title: 'Discesa più ripida',
-        bodyHtml:
-          '<p>La minimizzazione (<em>steepest descent</em>) elimina i contatti troppo stretti finché la forza massima scende sotto ' +
-          '<code>1000 kJ mol⁻¹ nm⁻¹</code>. Le interazioni elettrostatiche a lungo raggio sono trattate con PME.</p>',
-        presenterNote: 'Esempio reale: il clash SOL–Lys48 passa da 1,74 Å a 2,86 Å.',
-        bombinaCmd: 'gmx grompp -f ../mdp/em.mdp -c solv_ions.gro -p topol.top -o em.tpr\ngmx mdrun -deffnm em -nt 2',
-        camera: pose([52, -6, 50]),
-      },
-    ],
-  },
   {
     id: '06',
     shortLabel: '06',
@@ -318,6 +260,9 @@ const chapters: ChapterDef[] = [
   createChapter00(rig),
   createChapter01(rig),
   createChapter02(rig),
+  createChapter03(rig),
+  createChapter04(rig),
+  createChapter05(rig),
   ...placeholderChapters,
 ];
 
