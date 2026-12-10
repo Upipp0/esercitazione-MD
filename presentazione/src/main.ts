@@ -23,6 +23,10 @@ import { MolecularPicker, SpecimenPanel, residueInfo3HTB } from './mol/Picking';
 import type { ToolbarAction } from './mol/Picking';
 import { SequenceBar } from './mol/SequenceBar';
 import type { SequenceItem } from './mol/SequenceBar';
+import { mountInteractiveFormula } from './math3b1b/MathOverlay';
+import type { FormulaTerm, InteractiveFormulaHandle } from './math3b1b/MathOverlay';
+import { createPotentialPlot, POTENTIAL_COLORS } from './math3b1b/PlotCanvas';
+import type { PotentialKind, PotentialPlotHandle } from './math3b1b/PlotCanvas';
 
 // ----------------------------------------------------------------------------- data
 const htb3 = htb3Raw as unknown as Htb3CrystalData;
@@ -94,19 +98,62 @@ const chapters: ChapterDef[] = [
     title: 'Prima di iniziare',
     stationName: 'Banco di Calibrazione',
     mood: 'bridge',
-    beats: [
-      {
-        id: 'bombina',
-        title: 'Calibrazione del campo di forze',
-        bodyHtml:
-          '<p>Accesso a <strong>Bombina</strong> (16 core, AVX-512, nessuna GPU) e caricamento di GROMACS.</p>' +
-          '<p>La dinamica molecolare integra le equazioni di Newton: le forze sono il gradiente negativo del potenziale ' +
-          '<em>V(r)</em> definito dal campo di forze.</p>',
-        presenterNote: 'Spiegare perché useremo sempre -nt 2: 30 studenti condividono la stessa macchina.',
-        bombinaCmd: 'module use /modules\nmodule load gromacs/2026.2\ngmx --version | head -20',
-        camera: pose([38, 14, 62]),
-      },
-    ],
+    ...(() => {
+      let formulaHandle: InteractiveFormulaHandle | null = null;
+      let potPlot: PotentialPlotHandle | null = null;
+      let activeKind: PotentialKind = 'bond';
+      const FF_TERMS: FormulaTerm[] = [
+        { id: 'bond', label: 'Legami', tex: 'V_{\\text{leg}}', color: POTENTIAL_COLORS.bond, description: 'Molle armoniche k_b(r − r₀)² lungo ogni legame covalente.' },
+        { id: 'angle', label: 'Angoli', tex: 'V_{\\text{ang}}', color: POTENTIAL_COLORS.angle, operatorBefore: '+', description: 'Molle armoniche k_θ(θ − θ₀)² fra tre atomi consecutivi.' },
+        { id: 'dihedral', label: 'Diedri', tex: 'V_{\\text{died}}', color: POTENTIAL_COLORS.dihedral, operatorBefore: '+', description: 'Barriere periodiche di torsione attorno ai legami centrali.' },
+        { id: 'lj', label: 'Lennard-Jones', tex: 'V_{\\text{LJ}}', color: POTENTIAL_COLORS.lj, operatorBefore: '+', description: 'Repulsione r⁻¹² a corto raggio e attrazione dispersiva r⁻⁶.' },
+        { id: 'coulomb', label: 'Coulomb', tex: 'V_{\\text{Coul}}', color: POTENTIAL_COLORS.coulomb, operatorBefore: '+', description: 'Interazioni elettrostatiche tra cariche parziali qᵢqⱼ / rᵢⱼ.' },
+      ];
+      const cleanup = (): void => {
+        formulaHandle?.dispose();
+        formulaHandle = null;
+        potPlot?.dispose();
+        potPlot = null;
+      };
+      return {
+        unmount: () => cleanup(),
+        update: (_dt: number, elapsed: number) => {
+          if (!potPlot) return;
+          const xNorm = 0.5 + 0.38 * Math.sin(elapsed * 1.45);
+          potPlot.setBead(xNorm);
+        },
+        beats: [
+          {
+            id: 'bombina',
+            title: 'Calibrazione del campo di forze',
+            bodyHtml:
+              '<p>Su <strong>Bombina</strong> (16 core, AVX-512, nessuna GPU) integriamo Newton con il potenziale <em>amber99sb-ildn</em>.</p>' +
+              '<p>Clicca o sfiora un termine della formula per esplorarne la curva energetica:</p>',
+            presenterNote: 'Spiegare perché useremo sempre -nt 2 e collegare i 5 termini del campo di forze alle curve 3B1B.',
+            bombinaCmd: 'module use /modules\nmodule load gromacs/2026.2\ngmx --version | head -20',
+            camera: pose([38, 14, 62]),
+            onEnter: (ctx) => {
+              cleanup();
+              activeKind = 'bond';
+              formulaHandle = mountInteractiveFormula(
+                ctx.hud.mathSlot,
+                'V(\\mathbf{r}) =',
+                FF_TERMS,
+                (id) => {
+                  activeKind = id as PotentialKind;
+                  potPlot?.setKind(activeKind);
+                  ctx.audio.playClick();
+                },
+                'bond',
+              );
+              potPlot = createPotentialPlot(ctx.hud.mathSlot, { height: 158 });
+              potPlot.setKind(activeKind);
+            },
+            onExit: () => cleanup(),
+          },
+        ],
+      };
+    })(),
   },
   {
     id: '01',

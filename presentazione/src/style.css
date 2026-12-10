@@ -1268,3 +1268,172 @@ body.lecture-mode .seq-chip {
 body.lecture-mode .seq-title {
   color: #8ff0ff;
 }
+
+
+/* ---------------------------------------------------------------- 3B1B math & plots (M3) */
+.math-card {
+  position: relative;
+  padding: 0.7em 0.85em;
+  border-radius: 12px;
+  background: rgba(6, 11, 24, 0.72);
+  border: 1px solid rgba(145, 185, 255, 0.22);
+  border-left: 3px solid var(--math-accent, var(--cyan));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  margin-bottom: 0.65em;
+}
+
+.math-body {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.math-reveal {
+  animation: math-write 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes math-write {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.25;
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+
+.math-caption {
+  margin: 0.45em 0 0;
+  font-size: 0.8em;
+  color: var(--muted);
+}
+
+.math-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 4px;
+  font-size: 0.92em;
+}
+
+.math-prefix,
+.math-op {
+  color: #dbe7ff;
+  padding: 0 2px;
+}
+
+.math-term {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.24em 0.48em 0.34em;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--term, var(--cyan)) 35%, transparent);
+  background: color-mix(in srgb, var(--term, var(--cyan)) 10%, rgba(10, 18, 36, 0.7));
+  color: #f1f5ff;
+  transition: transform 0.16s, border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+
+.math-term::after {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--term, var(--cyan));
+  opacity: 0.75;
+}
+
+.math-term:hover,
+.math-term.active {
+  border-color: var(--term, var(--cyan));
+  background: color-mix(in srgb, var(--term, var(--cyan)) 24%, rgba(10, 18, 36, 0.88));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--term, var(--cyan)) 42%, transparent);
+  transform: translateY(-1px);
+}
+
+.math-desc {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-top: 0.6em;
+  padding-top: 0.5em;
+  border-top: 1px solid rgba(145, 185, 255, 0.14);
+  font-size: 0.82em;
+  color: #cbd7ee;
+}
+
+.math-desc.swap {
+  animation: desc-fade 0.25s ease-out both;
+}
+
+@keyframes desc-fade {
+  from { opacity: 0.2; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.math-desc-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--math-accent, var(--cyan));
+  box-shadow: 0 0 8px var(--math-accent, var(--cyan));
+  align-self: center;
+}
+
+.math-desc-label {
+  flex: none;
+  color: #fff;
+}
+
+.math-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0.28em 0.65em;
+  border-radius: 9px;
+  background: rgba(8, 15, 32, 0.72);
+  border: 1px solid rgba(145, 185, 255, 0.2);
+  font-variant-numeric: tabular-nums;
+}
+
+.math-metric-label {
+  font-size: 0.76em;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.math-metric-value {
+  font-size: 0.96em;
+  font-weight: 700;
+  color: var(--math-accent, var(--cyan));
+}
+
+.math-metric-unit {
+  font-size: 0.78em;
+  color: var(--muted);
+}
+
+.plot-box {
+  position: relative;
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(5, 10, 22, 0.82);
+  border: 1px solid rgba(145, 185, 255, 0.2);
+}
+
+.plot-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+body.lecture-mode .math-card {
+  background: rgba(6, 11, 24, 0.92);
+  font-size: 1.06em;
+}
