@@ -1,0 +1,24 @@
+{
+  "name": "presentazione-md",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Missione Bombina-IV — presentazione 3D interattiva dell'esercitazione di dinamica molecolare",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build:web": "vite build",
+    "build:single": "vite build --config vite.single.config.ts"
+  },
+  "dependencies": {
+    "katex": "^0.16.21",
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/katex": "^0.16.7",
+    "@types/three": "^0.174.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vite-plugin-singlefile": "^2.2.0"
+  }
+}

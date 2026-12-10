@@ -16,3 +16,7 @@ step*.pdb
 __pycache__/
 *.pyc
 venv/
+
+# presentazione WebGL build artifacts (keep dist-single/presentazione.html tracked)
+presentazione/node_modules/
+presentazione/dist/
