@@ -27,6 +27,8 @@ import { createChapter02 } from './chapters/ch02_topology';
 import { createChapter03 } from './chapters/ch03_ligand';
 import { createChapter04 } from './chapters/ch04_pbc_box';
 import { createChapter05 } from './chapters/ch05_em_pme';
+import { createChapter06 } from './chapters/ch06_equilibration';
+import { createChapter07 } from './chapters/ch07_production';
 
 // ----------------------------------------------------------------------------- data
 const data = loadPresentationData();
@@ -168,49 +170,8 @@ const rig: SharedRig = {
   restore3htbSequence,
 };
 
-// ----------------------------------------------------------------------------- placeholder stations (M6–M7)
+// ----------------------------------------------------------------------------- placeholder stations (M7)
 const placeholderChapters: ChapterDef[] = [
-  {
-    id: '06',
-    shortLabel: '06',
-    title: 'Equilibratura',
-    stationName: 'Camera Termo-Barica',
-    mood: 'thermal',
-    mount: () => rig.setStandard3htb(true),
-    beats: [
-      {
-        id: 'nvt-npt',
-        title: 'NVT e NPT',
-        bodyHtml:
-          '<p>Con proteina e ligando trattenuti da restrizioni di posizione, il solvente si assesta: prima a temperatura costante ' +
-          '(<em>v-rescale</em>, NVT), poi anche a pressione costante (<em>c-rescale</em>, NPT).</p>',
-        presenterNote: 'Mostrare le fluttuazioni di temperatura (±3 K) e la densità finale.',
-        bombinaCmd:
-          'gmx grompp -f ../mdp/nvt.mdp -c em.gro -r em.gro -p topol.top -n index.ndx -o nvt.tpr\ngmx mdrun -deffnm nvt -nt 2',
-        camera: pose([-40, 26, -58]),
-      },
-    ],
-  },
-  {
-    id: '07',
-    shortLabel: '07',
-    title: 'Produzione e prestazioni',
-    stationName: 'Console Integratore',
-    mood: 'warp',
-    mount: () => rig.setStandard3htb(true),
-    beats: [
-      {
-        id: 'md',
-        title: 'Pronti al salto',
-        bodyHtml:
-          '<p>L\'integratore <em>leap-frog</em> avanza di <code>2 fs</code> per passo: 2 500 000 passi per 5 ns di produzione.</p>' +
-          '<p>Premete <code>→</code> per il salto nell\'iperspazio verso l\'osservatorio della traiettoria.</p>',
-        presenterNote: 'Attenzione a -ntomp senza -nt: 16 rank × 2 thread = 32 thread sulla macchina condivisa.',
-        bombinaCmd: 'gmx grompp -f ../mdp/md.mdp -c npt.gro -t npt.cpt -p topol.top -n index.ndx -o md.tpr\ngmx mdrun -deffnm md -nt 2',
-        camera: pose([0, 6, 72]),
-      },
-    ],
-  },
   {
     id: '08',
     shortLabel: '08',
@@ -263,6 +224,8 @@ const chapters: ChapterDef[] = [
   createChapter03(rig),
   createChapter04(rig),
   createChapter05(rig),
+  createChapter06(rig),
+  createChapter07(rig),
   ...placeholderChapters,
 ];
 

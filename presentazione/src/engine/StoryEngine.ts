@@ -20,6 +20,8 @@ export interface AppContext {
   setPlayPauseHandler: (fn: (() => void) | null) => void;
   /** Smooth eased camera flight to `pose` (optional duration override, seconds). */
   flyTo: (pose: CameraPose, durationSec?: number) => void;
+  /** Advance to the next beat / chapter (same as `→`; triggers warp when crossing `warpBefore`). */
+  next: () => void;
 }
 
 export interface BeatDef {
@@ -92,6 +94,7 @@ export class StoryEngine {
         this.playPause = fn;
       },
       flyTo: (pose, durationSec) => this.flyTo(pose, durationSec),
+      next: () => this.next(),
     };
 
     hud.setChapters(chapters.map((c) => ({ id: c.id, shortLabel: c.shortLabel, title: c.title, stationName: c.stationName })));
