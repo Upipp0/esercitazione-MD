@@ -90,7 +90,7 @@ a internet (modelli 3D, formule e audio sono tutti inclusi nel file).
 | `Spazio` | avvia / metti in pausa l'animazione del passo |
 | `R` | riallinea la vista della camera |
 | `L` | modalità aula ad alto contrasto (proiettore) |
-| `P` | note del relatore |
+| `P` | pannello aiuto e note |
 | `C` | comando Bombina del passo (copiabile) |
 | `M` | musica ambientale on/off |
 | `G` | riduci animazioni e voli della camera |

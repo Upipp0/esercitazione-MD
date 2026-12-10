@@ -112,7 +112,7 @@ export function createToggleBtn(
   label: string,
   initial: boolean,
   onChange: (active: boolean) => void,
-  variant: 'default' | 'danger' | 'accent' = 'default',
+  variant: 'default' | 'danger' | 'accent' | 'violet' = 'default',
 ): { btn: HTMLButtonElement; setActive(v: boolean): void } {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -143,7 +143,7 @@ export function createActionBtn(
   parent: HTMLElement,
   label: string,
   onClick: () => void,
-  variant: 'default' | 'accent' | 'danger' = 'default',
+  variant: 'default' | 'accent' | 'danger' | 'violet' = 'default',
 ): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';

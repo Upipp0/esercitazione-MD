@@ -68,7 +68,7 @@ export function createIntroChapter(rig: SharedRig): ChapterDef {
           '<li><code>←</code> / <code>→</code> avanza o torna indietro nella storia (<code>Shift</code> salta stazione)</li>' +
           '<li><strong>Trascina</strong> per ruotare in 3D, <strong>rotella</strong> per zoom, <code>R</code> ripristina la vista</li>' +
           '<li><strong>Clicca qualsiasi amminoacido</strong> in 3D o nella barra in basso per ispezionarlo (stile RCSB)</li>' +
-          '<li><code>L</code> modalità aula · <code>P</code> note relatore · <code>C</code> comandi Bombina · <code>M</code> musica</li>' +
+          '<li><code>L</code> modalità aula · <code>P</code> pannello aiuto · <code>C</code> comandi Bombina · <code>M</code> musica</li>' +
           '</ul>',
         presenterNote:
           'Invitare gli studenti a cliccare Gln102 o JZ4 nella barra sequenza in basso per testare subito lo zoom automatico.',

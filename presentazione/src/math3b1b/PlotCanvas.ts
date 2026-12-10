@@ -17,8 +17,20 @@ const C = {
   muted: 'rgba(154, 166, 194, 0.9)', crimson: '#ec4647', cobalt: '#257de0', orange: '#f47230',
   green: '#3ddc97', cyan: '#5fe3ff', blue: '#5b9dff',
 };
-const FONT = '500 11px Inter, "Segoe UI", system-ui, sans-serif';
-const FONT_B = '600 12px Inter, "Segoe UI", system-ui, sans-serif';
+const FONT_FAMILY = 'Inter, "Segoe UI", system-ui, sans-serif';
+/** Canvas width (CSS px) at and above which a plot is drawn with the spacious "expanded" typography. */
+const BIG_W = 540;
+/** Width of the surface currently being painted (set right before every `paint` call). */
+let paintW = 0;
+/** Regular plot font: 11 px in the card, 13 px in the expanded lightbox. */
+export const plotFont = (w: number = paintW): string => (w >= BIG_W ? `500 13px ${FONT_FAMILY}` : `500 11px ${FONT_FAMILY}`);
+/** Bold plot font: 12 px in the card, 14 px in the expanded lightbox. */
+export const plotFontB = (w: number = paintW): string => (w >= BIG_W ? `600 14px ${FONT_FAMILY}` : `600 12px ${FONT_FAMILY}`);
+const isBig = (w: number = paintW): boolean => w >= BIG_W;
+/** Left / bottom frame margins, slightly roomier in the expanded view. */
+const marginL = (w: number, base = 50): number => (isBig(w) ? 60 : base);
+const marginB = (w: number, h: number): number => h - (isBig(w) ? 42 : 36);
+const lineH = (): number => (isBig() ? 17 : 15);
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 
 // ----------------------------------------------------------------------------- surface
@@ -26,28 +38,64 @@ const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(
 type Painter = (g: CanvasRenderingContext2D, w: number, h: number, now: number) => boolean | void;
 interface Surface { element: HTMLDivElement; canvas: HTMLCanvasElement; request(): void; dispose(): void }
 
-/** `.plot-box > canvas.plot-canvas`, DPR-scaled (≤ 2), resize-aware, rAF-coalesced redraws. */
-function createSurface(container: HTMLElement, size: PlotSize, defaultH: number, paint: Painter): Surface {
+// ----------------------------------------------------------------------------- click-to-expand lightbox (FLIP)
+
+interface LightboxController { close(instant?: boolean): void }
+/** The single plot lightbox currently open (at most one at a time). */
+let activeLightbox: LightboxController | null = null;
+const LIGHTBOX_MS = 280;
+
+/** Close the open plot lightbox, if any (instantly by default — used on beat / chapter changes). */
+export function closePlotLightbox(instant = true): void {
+  activeLightbox?.close(instant);
+}
+
+/** FLIP transform mapping rect `to` back onto rect `from` (centre translation + per-axis scale). */
+function flipTransform(from: DOMRect, to: DOMRect): string {
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+  const sxx = Math.max(0.15, from.width / Math.max(to.width, 1));
+  const syy = Math.max(0.15, from.height / Math.max(to.height, 1));
+  return `translate(${dx}px, ${dy}px) scale(${sxx}, ${syy})`;
+}
+
+const reducedMotion = (): boolean => document.body.classList.contains('reduced-motion');
+
+/**
+ * `.plot-box > canvas.plot-canvas`, DPR-scaled (≤ 2), resize-aware, rAF-coalesced redraws.
+ * Every surface can be expanded into a centred lightbox: click anywhere on the plot, or — for
+ * scrubbable plots (`interactiveScrub`) — click `⤢` / double-click, so single clicks keep scrubbing.
+ */
+function createSurface(container: HTMLElement, size: PlotSize, defaultH: number, paint: Painter, interactiveScrub = false): Surface {
   const element = document.createElement('div');
   element.className = 'plot-box';
   const canvas = document.createElement('canvas');
   canvas.className = 'plot-canvas';
-  element.append(canvas);
+  const expandBtn = document.createElement('button');
+  expandBtn.type = 'button';
+  expandBtn.className = 'plot-expand-btn';
+  expandBtn.title = 'Ingrandisci grafico';
+  expandBtn.setAttribute('aria-label', 'Ingrandisci grafico');
+  expandBtn.textContent = '⤢';
+  element.append(canvas, expandBtn);
+  if (!interactiveScrub) element.classList.add('plot-clickable');
   container.append(element);
   const g = canvas.getContext('2d');
   if (!g) throw new Error('PlotCanvas: Canvas2D non disponibile');
 
-  let w = 0, h = 0, dpr = 0, raf = 0, dead = false;
+  let w = 0, h = 0, dpr = 0, raf = 0, dead = false, sizedExpanded = false;
+  const expanded = (): boolean => element.classList.contains('expanded');
   const resize = (): boolean => {
-    const nw = Math.max(160, Math.round(size.width ?? (element.clientWidth || 360)));
-    const nh = Math.round(size.height ?? defaultH);
+    const ex = expanded();
+    const nw = ex ? Math.max(320, Math.round(element.clientWidth)) : Math.max(160, Math.round(size.width ?? (element.clientWidth || 360)));
+    const nh = ex ? Math.max(240, Math.round(element.clientHeight)) : Math.round(size.height ?? defaultH);
     const nd = Math.min(window.devicePixelRatio || 1, 2);
-    if (nw === w && nh === h && nd === dpr) return false;
-    w = nw; h = nh; dpr = nd;
+    if (nw === w && nh === h && nd === dpr && ex === sizedExpanded) return false;
+    w = nw; h = nh; dpr = nd; sizedExpanded = ex;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
-    canvas.style.width = size.width !== undefined ? `${w}px` : '100%';
-    canvas.style.height = `${h}px`;
+    canvas.style.width = ex || size.width === undefined ? '100%' : `${w}px`;
+    canvas.style.height = ex ? '100%' : `${h}px`;
     return true;
   };
   const frame = (now: number): void => {
@@ -56,18 +104,134 @@ function createSurface(container: HTMLElement, size: PlotSize, defaultH: number,
     resize();
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
+    paintW = w;
     if (paint(g, w, h, now) === true) request();
   };
   const request = (): void => {
     if (!raf && !dead) raf = requestAnimationFrame(frame);
   };
+  /** Repaint synchronously (no blank frame after a canvas resize). */
+  const paintNow = (): void => {
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    frame(performance.now());
+  };
   const ro = new ResizeObserver(() => { if (resize()) request(); });
   ro.observe(element);
   resize();
   request();
+
+  // ---------------------------------------------------------------- lightbox
+  let lightbox: LightboxController | null = null;
+
+  const openLightbox = (): void => {
+    if (dead || lightbox) return;
+    activeLightbox?.close(true);
+    const firstRect = element.getBoundingClientRect();
+
+    const placeholder = document.createElement('div');
+    placeholder.className = 'plot-placeholder';
+    placeholder.style.width = `${firstRect.width}px`;
+    placeholder.style.height = `${firstRect.height}px`;
+    element.before(placeholder);
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'plot-lightbox-backdrop';
+    const dialog = document.createElement('div');
+    dialog.className = 'plot-lightbox-dialog glass';
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    const head = document.createElement('div');
+    head.className = 'plot-lightbox-head';
+    const hint = document.createElement('span');
+    hint.className = 'plot-lightbox-hint';
+    hint.textContent = 'Clicca fuori o premi Esc per ridurre';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'plot-lightbox-close';
+    closeBtn.title = 'Riduci (Esc)';
+    closeBtn.setAttribute('aria-label', 'Chiudi grafico ingrandito');
+    closeBtn.textContent = '×';
+    head.append(hint, closeBtn);
+    const stage = document.createElement('div');
+    stage.className = 'plot-lightbox-stage';
+    dialog.append(head, stage);
+    backdrop.append(dialog);
+    document.body.append(backdrop);
+
+    stage.append(element);
+    element.classList.add('expanded');
+    resize();
+    paintNow();
+
+    const lastRect = dialog.getBoundingClientRect();
+    dialog.style.transition = 'none';
+    dialog.style.transform = flipTransform(firstRect, lastRect);
+    void dialog.offsetWidth;
+    requestAnimationFrame(() => {
+      dialog.style.transition = '';
+      dialog.style.transform = '';
+      backdrop.classList.add('open');
+    });
+
+    let closing = false;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      controller.close(false);
+    };
+    const finish = (): void => {
+      window.removeEventListener('keydown', onKey, { capture: true });
+      if (placeholder.parentNode) placeholder.before(element);
+      placeholder.remove();
+      element.classList.remove('expanded');
+      backdrop.remove();
+      lightbox = null;
+      if (activeLightbox === controller) activeLightbox = null;
+      if (!dead) { resize(); paintNow(); }
+    };
+    const controller: LightboxController = {
+      close(instant = false) {
+        if (closing) return;
+        closing = true;
+        if (instant || reducedMotion() || !placeholder.isConnected) { finish(); return; }
+        const from = placeholder.getBoundingClientRect();
+        const now = dialog.getBoundingClientRect();
+        dialog.style.transition = '';
+        dialog.style.transform = flipTransform(from, now);
+        backdrop.classList.remove('open');
+        let finished = false;
+        const done = (): void => {
+          if (finished) return;
+          finished = true;
+          dialog.removeEventListener('transitionend', onEnd);
+          window.clearTimeout(timer);
+          finish();
+        };
+        const onEnd = (e: TransitionEvent): void => { if (e.target === dialog && e.propertyName === 'transform') done(); };
+        dialog.addEventListener('transitionend', onEnd);
+        const timer = window.setTimeout(done, LIGHTBOX_MS + 40);
+      },
+    };
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) controller.close(false); });
+    closeBtn.addEventListener('click', (e) => { e.stopPropagation(); controller.close(false); });
+    window.addEventListener('keydown', onKey, { capture: true });
+    lightbox = controller;
+    activeLightbox = controller;
+  };
+
+  expandBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    expandBtn.blur();
+    openLightbox();
+  });
+  if (interactiveScrub) canvas.addEventListener('dblclick', () => { if (!expanded()) openLightbox(); });
+  else element.addEventListener('click', () => { if (!expanded()) openLightbox(); });
+
   return {
     element, canvas, request,
     dispose: () => {
+      lightbox?.close(true);
       dead = true;
       if (raf) cancelAnimationFrame(raf);
       ro.disconnect();
@@ -122,7 +286,7 @@ function drawAxes(g: CanvasRenderingContext2D, f: Frame, xLabel: string, yLabel:
   g.beginPath();
   g.moveTo(f.l + 0.5, f.t); g.lineTo(f.l + 0.5, f.b + 0.5); g.lineTo(f.r, f.b + 0.5);
   g.stroke();
-  g.font = FONT;
+  g.font = plotFont();
   g.fillStyle = C.muted;
   g.textAlign = 'center'; g.textBaseline = 'top';
   for (const t of xs) g.fillText(t.label, sx(f, t.v), f.b + 4);
@@ -130,7 +294,7 @@ function drawAxes(g: CanvasRenderingContext2D, f: Frame, xLabel: string, yLabel:
   for (const t of ys) g.fillText(t.label, f.l - 5, sy(f, t.v));
   g.fillStyle = C.text;
   g.textAlign = 'center'; g.textBaseline = 'bottom';
-  g.fillText(xLabel, (f.l + f.r) / 2, f.b + 31);
+  g.fillText(xLabel, (f.l + f.r) / 2, f.b + (isBig() ? 37 : 31));
   if (yLabel) {
     g.translate(11, (f.t + f.b) / 2);
     g.rotate(-Math.PI / 2);
@@ -183,14 +347,14 @@ function bead(g: CanvasRenderingContext2D, x: number, y: number, color: string, 
 }
 
 function drawTitle(g: CanvasRenderingContext2D, text: string, x = 12, y = 9, color: string = C.text): void {
-  g.save(); g.font = FONT_B; g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'top';
+  g.save(); g.font = plotFontB(); g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'top';
   g.fillText(text, x, y); g.restore();
 }
 
 function drawLegend(g: CanvasRenderingContext2D, items: { name: string; color: string; dashed?: boolean }[], right: number, top: number): void {
-  g.save(); g.font = FONT; g.textAlign = 'right'; g.textBaseline = 'middle';
+  g.save(); g.font = plotFont(); g.textAlign = 'right'; g.textBaseline = 'middle';
   items.forEach((it, i) => {
-    const y = top + i * 15;
+    const y = top + i * lineH();
     g.fillStyle = C.text; g.fillText(it.name, right - 22, y);
     g.strokeStyle = it.color; g.lineWidth = 2; g.setLineDash(it.dashed ? [4, 3] : []);
     g.beginPath(); g.moveTo(right - 18, y); g.lineTo(right, y); g.stroke();
@@ -199,12 +363,13 @@ function drawLegend(g: CanvasRenderingContext2D, items: { name: string; color: s
 }
 
 function drawReadout(g: CanvasRenderingContext2D, lines: string[], right: number, top: number, accent: string): void {
-  g.save(); g.font = FONT_B;
-  const wBox = Math.max(...lines.map((l) => g.measureText(l).width)) + 16, hBox = lines.length * 15 + 8;
+  g.save(); g.font = plotFontB();
+  const lh = lineH();
+  const wBox = Math.max(...lines.map((l) => g.measureText(l).width)) + 16, hBox = lines.length * lh + 8;
   g.fillStyle = 'rgba(5, 9, 22, 0.78)'; g.strokeStyle = accent; g.globalAlpha = 0.95; g.lineWidth = 1;
   g.beginPath(); g.roundRect(right - wBox, top, wBox, hBox, 6); g.fill(); g.stroke();
   g.fillStyle = C.text; g.textAlign = 'left'; g.textBaseline = 'top';
-  lines.forEach((l, i) => g.fillText(l, right - wBox + 8, top + 5 + i * 15));
+  lines.forEach((l, i) => g.fillText(l, right - wBox + 8, top + 5 + i * lh));
   g.restore();
 }
 
@@ -266,9 +431,9 @@ export function createPotentialPlot(container: HTMLElement, opts: PlotSize = {})
     const k = KINDS[kind], col = POTENTIAL_COLORS[kind];
     if (revealStart < 0) revealStart = now;
     const p = clamp((now - revealStart) / 520, 0, 1), ease = 1 - (1 - p) ** 3;
-    const f: Frame = { l: 50, t: 32, r: w - 12, b: h - 36, x0: k.xr[0], x1: k.xr[1], y0: k.yr[0], y1: k.yr[1] };
+    const f: Frame = { l: marginL(w), t: isBig(w) ? 38 : 32, r: w - 12, b: marginB(w, h), x0: k.xr[0], x1: k.xr[1], y0: k.yr[0], y1: k.yr[1] };
     drawTitle(g, k.title, 12, 9, col);
-    g.save(); g.font = FONT; g.fillStyle = C.muted; g.textBaseline = 'top';
+    g.save(); g.font = plotFont(); g.fillStyle = C.muted; g.textBaseline = 'top';
     g.fillText(k.formula, 14 + g.measureText(k.title).width * 1.12 + 8, 10); g.restore();
     drawAxes(g, f, k.xLabel, 'V (kJ/mol)', k.xTicks?.map((v) => ({ v, label: `${v}` })));
 
@@ -292,9 +457,9 @@ export function createPotentialPlot(container: HTMLElement, opts: PlotSize = {})
       const rMin = 2 ** (1 / 6) * LJ_S;
       g.strokeStyle = 'rgba(242, 193, 78, 0.45)'; g.setLineDash([2, 4]); g.beginPath();
       g.moveTo(sx(f, rMin), sy(f, -LJ_E)); g.lineTo(sx(f, rMin), f.b); g.stroke(); g.setLineDash([]);
-      g.font = FONT_B; g.fillStyle = C.crimson; g.textAlign = 'left'; g.textBaseline = 'top';
+      g.font = plotFontB(); g.fillStyle = C.crimson; g.textAlign = 'left'; g.textBaseline = 'top';
       g.fillText('parete r⁻¹²', wallX + 6, f.t + 4);
-      g.fillStyle = col; g.font = FONT; g.fillText('−ε', sx(f, rMin) + 5, sy(f, -LJ_E) + 4);
+      g.fillStyle = col; g.font = plotFont(); g.fillText('−ε', sx(f, rMin) + 5, sy(f, -LJ_E) + 4);
     } else if (kind === 'coulomb') {
       tracePath(g, f, xs, ys); glowStroke(g, C.orange, 2.4, 12);
       tracePath(g, f, xs, ys.map((v) => -v)); glowStroke(g, C.blue, 2.4, 12);
@@ -368,8 +533,8 @@ export function createLeapFrogPlot(container: HTMLElement, opts: PlotSize = {}):
 
     // ---- top strip: staggered arches
     drawTitle(g, 'Leap-frog', 12, 6, C.text);
-    g.save(); g.font = FONT; g.fillStyle = unstable ? C.crimson : C.muted; g.textAlign = 'right'; g.textBaseline = 'top';
-    g.fillText(`ω·Δt = ${(ratio * DT_MAX * OMEGA).toFixed(2)}`, w - 12, 7); g.restore();
+    g.save(); g.font = plotFont(); g.fillStyle = unstable ? C.crimson : C.muted; g.textAlign = 'right'; g.textBaseline = 'top';
+    g.fillText(`ω·Δt = ${(ratio * DT_MAX * OMEGA).toFixed(2)}`, w - 38, 7); g.restore();
     g.strokeStyle = C.axis; g.lineWidth = 1; g.beginPath(); g.moveTo(L, base); g.lineTo(R, base); g.stroke();
     const arcs: { a: number; b: number; up: boolean; color: string }[] = [
       { a: 0, b: 1, up: true, color: C.cobalt }, { a: 0.5, b: 1.5, up: false, color: C.orange }, { a: 1, b: 2, up: true, color: C.cobalt },
@@ -391,14 +556,14 @@ export function createLeapFrogPlot(container: HTMLElement, opts: PlotSize = {}):
     const nodes: [number, string, string, boolean][] = [
       [0, 'x₀', C.cobalt, true], [1, 'x₁', C.cobalt, true], [2, 'x₂', C.cobalt, true], [0.5, 'v₁/₂', C.orange, false], [1.5, 'v₃/₂', C.orange, false],
     ];
-    g.font = FONT_B; g.textAlign = 'center';
+    g.font = plotFontB(); g.textAlign = 'center';
     for (const [u, lab, c, isX] of nodes) {
       g.fillStyle = c; g.beginPath(); g.arc(at(u), base, 3.5, 0, Math.PI * 2); g.fill();
       g.textBaseline = isX ? 'top' : 'bottom'; g.fillText(lab, at(u), isX ? base + 6 : base - 6);
     }
 
     // ---- bottom: semilog total energy
-    const f: Frame = { l: 50, t: stripH + 14, r: w - 12, b: h - 36, x0: 0, x1: T_END, y0: 1e-1, y1: 1e6, log: true };
+    const f: Frame = { l: marginL(w), t: stripH + 14, r: w - 12, b: marginB(w, h), x0: 0, x1: T_END, y0: 1e-1, y1: 1e6, log: true };
     const yt: Tick[] = [];
     for (let e = -1; e <= 6; e++) yt.push({ v: 10 ** e, label: pow10Label(e) });
     drawAxes(g, f, 'tempo t·ω', 'E totale', undefined, yt);
@@ -406,7 +571,7 @@ export function createLeapFrogPlot(container: HTMLElement, opts: PlotSize = {}):
     clipFrame(g, f);
     g.strokeStyle = 'rgba(203, 213, 225, 0.4)'; g.setLineDash([5, 4]); g.lineWidth = 1;
     g.beginPath(); g.moveTo(f.l, sy(f, 0.5)); g.lineTo(f.r, sy(f, 0.5)); g.stroke(); g.setLineDash([]);
-    g.font = FONT; g.fillStyle = C.muted; g.textAlign = 'right'; g.textBaseline = 'bottom';
+    g.font = plotFont(); g.fillStyle = C.muted; g.textAlign = 'right'; g.textBaseline = 'bottom';
     g.fillText('E₀ = 0.5', f.r - 4, sy(f, 0.5) - 3);
     const ecl = data.e.map((v) => clamp(v, 1e-1, 1e7));
     tracePath(g, f, data.t, ecl);
@@ -475,7 +640,7 @@ export function createTimeSeriesPlot(container: HTMLElement, config: TimeSeriesC
     const ys = series.map((s) => s.y);
     if (config.hLine) ys.push([config.hLine.y]);
     const [ay, by] = dataRange(ys, 0.06);
-    const f: Frame = { l: 52, t: config.title ? 30 : 12, r: w - 12, b: h - 36, x0, x1, y0: config.yMin ?? ay, y1: config.yMax ?? by };
+    const f: Frame = { l: marginL(w, 52), t: config.title ? (isBig(w) ? 36 : 30) : 12, r: w - 12, b: marginB(w, h), x0, x1, y0: config.yMin ?? ay, y1: config.yMax ?? by };
     frame = f;
     if (config.title) drawTitle(g, config.title);
     drawAxes(g, f, config.xLabel, config.yLabel);
@@ -484,7 +649,7 @@ export function createTimeSeriesPlot(container: HTMLElement, config: TimeSeriesC
     if (config.hLine) {
       const c = config.hLine.color ?? C.muted, Y = sy(f, config.hLine.y);
       g.strokeStyle = c; g.setLineDash([5, 4]); g.lineWidth = 1; g.beginPath(); g.moveTo(f.l, Y); g.lineTo(f.r, Y); g.stroke(); g.setLineDash([]);
-      g.font = FONT; g.fillStyle = c; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText(config.hLine.label, f.r - 4, Y - 3);
+      g.font = plotFont(); g.fillStyle = c; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText(config.hLine.label, f.r - 4, Y - 3);
     }
     for (const s of series) {
       if (s.fillAlpha && s.x.length > 1) {
@@ -510,10 +675,10 @@ export function createTimeSeriesPlot(container: HTMLElement, config: TimeSeriesC
       for (const s of series) bead(g, X, sy(f, interp(s.x, s.y, cursor, s.step)), s.color, 3.6);
     }
     g.restore();
-    if (series.length > 1) drawLegend(g, series, f.r - 4, f.t + 10);
+    if (series.length > 1) drawLegend(g, series, f.r - 4, Math.max(f.t + 10, 40));
   };
 
-  const s = createSurface(container, config, 220, paint);
+  const s = createSurface(container, config, 220, paint, Boolean(config.onClickX));
   const abort = new AbortController();
   if (config.onClickX) {
     const cb = config.onClickX;
@@ -555,7 +720,7 @@ export function createDistributionPlot(container: HTMLElement, config: DistPlotC
   const paint: Painter = (g, w, h) => {
     const [x0, x1] = dataRange(curves.map((c) => c.x), 0);
     const [lo, hi] = dataRange(curves.map((c) => c.y), 0);
-    const f: Frame = { l: 52, t: config.title ? 30 : 12, r: w - 12, b: h - 36, x0, x1, y0: Math.min(0, lo), y1: hi > 0 ? hi * 1.12 : 1 };
+    const f: Frame = { l: marginL(w, 52), t: config.title ? (isBig(w) ? 36 : 30) : 12, r: w - 12, b: marginB(w, h), x0, x1, y0: Math.min(0, lo), y1: hi > 0 ? hi * 1.12 : 1 };
     if (config.title) drawTitle(g, config.title);
     drawAxes(g, f, config.xLabel, config.yLabel ?? 'densità di probabilità');
     g.save();
@@ -573,11 +738,11 @@ export function createDistributionPlot(container: HTMLElement, config: DistPlotC
       const X = sx(f, vLine.x), col = vLine.color ?? C.orange;
       g.strokeStyle = col; g.lineWidth = 1.2; g.setLineDash([4, 3]);
       g.beginPath(); g.moveTo(X, f.t); g.lineTo(X, f.b); g.stroke(); g.setLineDash([]);
-      g.font = FONT_B; g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'top';
+      g.font = plotFontB(); g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'top';
       g.fillText(vLine.label, X + 5, f.t + 3);
     }
     g.restore();
-    drawLegend(g, curves, f.r - 4, f.t + 10);
+    drawLegend(g, curves, f.r - 4, Math.max(f.t + 10, 40));
   };
 
   const s = createSurface(container, config, 220, paint);

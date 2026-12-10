@@ -141,7 +141,7 @@ export class HudShell {
     this.lectureBtn = button('hud-btn', 'Aula (L)', 'Modalità aula ad alto contrasto');
     this.motionBtn = button('hud-btn hud-btn-compact', 'Moto', 'Riduci animazioni e voli camera (G)');
     this.motionBtn.setAttribute('aria-pressed', 'false');
-    this.presenterBtn = button('hud-btn', 'Relatore (P)', 'Note del relatore');
+    this.presenterBtn = button('hud-btn', 'Aiuto (P)', 'Note di aiuto e suggerimenti (P)');
     this.commandBtn = button('hud-btn', 'Comandi (C)', 'Comando Bombina');
     const audioPill = el('div', 'audio-pill');
     this.musicBtn = button('audio-toggle', 'Musica', 'Musica ambientale (M)');
@@ -182,7 +182,7 @@ export class HudShell {
     this.presenterDrawer = el('aside', 'drawer drawer-presenter');
     const pHead = el('div', 'drawer-head');
     const pClose = button('drawer-close', '×', 'Chiudi (P)');
-    pHead.append(el('span', 'drawer-title', 'Note del relatore'), pClose);
+    pHead.append(el('span', 'drawer-title', 'Aiuto e note'), pClose);
     this.presenterBody = el('div', 'drawer-body');
     this.presenterDrawer.append(pHead, this.presenterBody);
 
@@ -309,7 +309,7 @@ export class HudShell {
       this.presenterBody.textContent = view.presenterNote;
       this.presenterBody.classList.remove('empty');
     } else {
-      this.presenterBody.textContent = 'Nessuna nota per questo passo.';
+      this.presenterBody.textContent = 'Nessun suggerimento per questo passo.';
       this.presenterBody.classList.add('empty');
     }
     this.commandText = view.bombinaCmd ?? '';

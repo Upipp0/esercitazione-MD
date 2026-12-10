@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { SpaceScene, StationMood } from './SpaceScene';
 import type { AudioEngine } from './AudioEngine';
 import type { HudShell } from '../ui/HudShell';
+import { closePlotLightbox } from '../math3b1b/PlotCanvas';
 
 export interface CameraPose {
   pos: [number, number, number];
@@ -215,6 +216,9 @@ export class StoryEngine {
     const from = this.chIdx;
     const { audio, hud, space } = this.ctx;
     const dir: 1 | -1 = chIdx > from || (chIdx === from && bi > this.beatIdx) ? 1 : -1;
+
+    // an expanded plot belongs to the beat being left: collapse it instantly (no orphaned lightbox)
+    closePlotLightbox(true);
 
     // leave the current beat
     this.currentBeat?.onExit?.(this.ctx);

@@ -728,15 +728,24 @@ body.lecture-mode {
   --glass-bg: rgba(4, 8, 20, 0.86);
   --glass-bg-strong: rgba(3, 6, 16, 0.94);
   --glass-border: rgba(190, 215, 255, 0.42);
-  --card-w: min(480px, 42vw);
 }
 
 body.lecture-mode .hud-root {
-  font-size: 17.25px;
+  font-size: 19px;
+  line-height: 1.54;
+}
+
+body.lecture-mode .mission-bar {
+  font-size: 15px; /* keeps top mission bar single-line at 1280px–1920px */
+}
+
+body.lecture-mode .story-title {
+  font-size: 1.42em;
 }
 
 body.lecture-mode .story-body {
-  color: #f2f5fb;
+  font-size: 1em;
+  color: #f4f7fd;
 }
 
 body.lecture-mode .story-eyebrow,
@@ -797,6 +806,11 @@ body.lecture-mode .pill-progress {
 @media (min-width: 821px) {
   :root {
     --card-w: min(350px, 32vw);
+  }
+
+  /* Aula (L): left card ≈ 1/3 of the window; the hologram is re-centred in the free right zone (SpaceScene view offset) */
+  body.lecture-mode {
+    --card-w: clamp(410px, 32.5vw, 660px);
   }
 
   .dock-right {
@@ -1431,9 +1445,156 @@ body.lecture-mode .seq-title {
   height: auto;
 }
 
+/* ---------------------------------------------------------------- M9 · click-to-expand plot lightbox */
+.plot-box.plot-clickable {
+  cursor: zoom-in;
+}
+
+.plot-expand-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid rgba(160, 190, 255, 0.3);
+  background: rgba(8, 15, 32, 0.78);
+  color: #cfe0ff;
+  font: 600 13px/1 system-ui, sans-serif;
+  cursor: zoom-in;
+  opacity: 0.6;
+  pointer-events: auto;
+  transition: opacity 0.16s, background 0.16s, border-color 0.16s, box-shadow 0.16s;
+}
+
+.plot-box:hover .plot-expand-btn,
+.plot-expand-btn:focus-visible {
+  opacity: 1;
+}
+
+.plot-expand-btn:hover {
+  background: rgba(37, 125, 224, 0.4);
+  border-color: rgba(127, 178, 255, 0.75);
+  box-shadow: 0 0 10px rgba(95, 227, 255, 0.3);
+}
+
+.plot-box.expanded .plot-expand-btn {
+  display: none;
+}
+
+.plot-placeholder {
+  flex: none;
+  border-radius: 12px;
+  border: 1px dashed rgba(145, 185, 255, 0.22);
+  background: rgba(5, 10, 22, 0.35);
+}
+
+.plot-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: rgba(2, 5, 14, 0);
+  transition: background 0.28s ease, backdrop-filter 0.28s ease;
+  pointer-events: auto;
+}
+
+.plot-lightbox-backdrop.open {
+  background: rgba(2, 5, 14, 0.62);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.plot-lightbox-dialog {
+  width: min(920px, 86vw);
+  height: min(560px, 76vh);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 40%), rgba(6, 11, 26, 0.94);
+  border: 1px solid rgba(160, 190, 255, 0.32);
+  border-radius: 16px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(95, 227, 255, 0.08);
+  transform-origin: 50% 50%;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  color: var(--ink);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.plot-lightbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px 0 6px;
+  min-height: 26px;
+}
+
+.plot-lightbox-hint {
+  font-size: 12.5px;
+  color: #9fb0d4;
+  letter-spacing: 0.02em;
+}
+
+.plot-lightbox-close {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(160, 190, 255, 0.3);
+  background: rgba(14, 26, 52, 0.7);
+  color: #e8f0ff;
+  font: 500 19px/1 system-ui, sans-serif;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s;
+}
+
+.plot-lightbox-close:hover {
+  background: rgba(236, 70, 71, 0.3);
+  border-color: rgba(255, 118, 118, 0.7);
+}
+
+.plot-lightbox-close:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.plot-lightbox-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.plot-lightbox-stage > .plot-box.expanded {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  cursor: default;
+}
+
+.plot-box.expanded .plot-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+body.lecture-mode .plot-lightbox-hint {
+  font-size: 14px;
+  color: #dbe3f5;
+}
+
 body.lecture-mode .math-card {
   background: rgba(6, 11, 24, 0.92);
-  font-size: 1.06em;
+  font-size: 1.08em;
 }
 
 /* ================================================================ M4–M7 · interactive chapter controls & consoles */
@@ -2365,4 +2526,115 @@ body.lecture-mode .mjl-seq-crop .mjl-seq-legend {
 
 body.lecture-mode .bench-sub {
   color: #dbe3f5;
+}
+
+/* ================================================================ M9 · toggle buttons: unmistakable ON vs OFF */
+.ctrl-btn.ctrl-violet {
+  color: #f4efff;
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(167, 139, 250, 0.55);
+}
+
+.ctrl-btn.ctrl-violet:hover:not(:disabled),
+.ctrl-btn.ctrl-violet.active {
+  background: rgba(139, 92, 246, 0.36);
+  border-color: rgba(196, 160, 255, 0.85);
+  box-shadow: 0 0 14px rgba(167, 139, 250, 0.32);
+}
+
+/* Unselected toggle buttons always match the calm dark-blue glass of the card window */
+.ctrl-btn[aria-pressed='false'],
+.ctrl-btn.ctrl-accent[aria-pressed='false'],
+.ctrl-btn.ctrl-danger[aria-pressed='false'],
+.ctrl-btn.ctrl-violet[aria-pressed='false'] {
+  color: #b7c6e4;
+  background: rgba(14, 26, 52, 0.58);
+  border-color: rgba(160, 190, 255, 0.24);
+  box-shadow: none;
+}
+
+.ctrl-btn[aria-pressed='false']:hover:not(:disabled),
+.ctrl-btn.ctrl-accent[aria-pressed='false']:hover:not(:disabled),
+.ctrl-btn.ctrl-violet[aria-pressed='false']:hover:not(:disabled) {
+  color: #eef4ff;
+  background: rgba(37, 125, 224, 0.22);
+  border-color: rgba(127, 178, 255, 0.48);
+}
+
+.ctrl-btn.ctrl-danger[aria-pressed='false']:hover:not(:disabled) {
+  color: #ffe3e3;
+  background: rgba(236, 70, 71, 0.2);
+  border-color: rgba(255, 118, 118, 0.55);
+}
+
+.ctrl-btn.ctrl-accent[aria-pressed='true'] {
+  color: #ffffff;
+  background: rgba(0, 184, 148, 0.36);
+  border-color: rgba(95, 240, 200, 0.9);
+  box-shadow: 0 0 14px rgba(0, 184, 148, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.ctrl-btn.ctrl-violet[aria-pressed='true'] {
+  color: #ffffff;
+  background: rgba(139, 92, 246, 0.38);
+  border-color: rgba(196, 160, 255, 0.9);
+  box-shadow: 0 0 14px rgba(167, 139, 250, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Lecture-mode high-contrast equivalents */
+body.lecture-mode .ctrl-btn[aria-pressed='false'],
+body.lecture-mode .ctrl-btn.ctrl-accent[aria-pressed='false'],
+body.lecture-mode .ctrl-btn.ctrl-danger[aria-pressed='false'],
+body.lecture-mode .ctrl-btn.ctrl-violet[aria-pressed='false'] {
+  color: #d6e2fa;
+  background: rgba(10, 20, 42, 0.88);
+  border-color: rgba(160, 190, 255, 0.42);
+  box-shadow: none;
+}
+
+body.lecture-mode .ctrl-btn.ctrl-accent[aria-pressed='true'] {
+  color: #ffffff;
+  background: rgba(0, 145, 115, 0.88);
+  border-color: #7dffd2;
+  box-shadow: 0 0 16px rgba(0, 230, 172, 0.4);
+}
+
+body.lecture-mode .ctrl-btn.ctrl-violet,
+body.lecture-mode .ctrl-btn.ctrl-violet[aria-pressed='true'] {
+  color: #ffffff;
+  background: rgba(124, 58, 237, 0.85);
+  border-color: #d8b4fe;
+  box-shadow: 0 0 16px rgba(167, 139, 250, 0.4);
+}
+
+/* Status LED dots (Ch 07 LINCS / HMR, Ch 08 alignment) */
+.state-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.62em;
+  height: 0.62em;
+  margin-right: 0.35em;
+  border-radius: 50%;
+  vertical-align: 0.02em;
+  box-sizing: border-box;
+}
+
+.state-dot.on {
+  background: #3dffc0;
+  box-shadow: 0 0 6px #00e6ac, 0 0 12px rgba(0, 230, 172, 0.6);
+}
+
+.state-dot.off {
+  background: transparent;
+  border: 1.5px solid rgba(183, 198, 228, 0.6);
+}
+
+.state-dot.violet {
+  background: #c4a0ff;
+  box-shadow: 0 0 6px #a78bfa, 0 0 12px rgba(167, 139, 250, 0.6);
+}
+
+.state-dot.warn {
+  background: #f2c14e;
+  box-shadow: 0 0 6px rgba(242, 193, 78, 0.8);
 }

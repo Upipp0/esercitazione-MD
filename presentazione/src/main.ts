@@ -204,6 +204,11 @@ const unlockAudio = (): void => {
 window.addEventListener('pointerdown', unlockAudio, { passive: true });
 window.addEventListener('keydown', unlockAudio);
 
+// Opt-in automation hook for headless verification only (`presentazione.html?debug#04-1`).
+if (new URLSearchParams(window.location.search).has('debug')) {
+  (window as unknown as { __bombina?: unknown }).__bombina = { story, space, hud, viewer };
+}
+
 story.start();
 
 let last = performance.now();

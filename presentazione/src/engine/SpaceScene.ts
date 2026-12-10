@@ -256,6 +256,9 @@ export class SpaceScene {
 
   private baseFov = BASE_FOV;
   private lectureMode = false;
+  /** Current / target horizontal hologram shift (CSS px) applied through `camera.setViewOffset`. */
+  private viewShiftPx = 0;
+  private viewShiftTargetPx = 0;
   private autoRotateEnabled = true;
   private autoRotateTimer: number | undefined;
   private readonly onResize = (): void => this.resize();
@@ -627,6 +630,31 @@ export class SpaceScene {
     this.nebulaMat.uniforms.uAccentMix.value = on ? 0.12 : 0.22;
     this.starMat.uniforms.uBright.value = on ? 0.8 : 1;
     this.gridMat.uniforms.uOpacity.value = on ? 1.35 : 1;
+    // `body.lecture-mode` is already toggled (HudShell.setLectureMode runs first), so the card is measured at its new width.
+    this.viewShiftTargetPx = this.computeViewShiftTarget();
+  }
+
+  /**
+   * Aula mode: the wide story card covers the left ~1/3 of the window, so the hologram is
+   * re-centred in the free zone [cardRight, W]. With `setViewOffset(W, H, -s, 0, W, H)` a point
+   * projecting to pixel X = W/2 moves to W/2 + s; s = cardRight / 2 puts it at the zone centre.
+   * Raycasting and `Vector3.project` read the same projection matrix, so picking stays exact.
+   */
+  private computeViewShiftTarget(): number {
+    if (!this.lectureMode || window.innerWidth <= 820) return 0;
+    const card = document.querySelector<HTMLElement>('.story-card');
+    const cardRight = card ? card.getBoundingClientRect().right : window.innerWidth * 0.325 + 16;
+    return Math.max(0, Math.min(window.innerWidth * 0.24, cardRight * 0.5));
+  }
+
+  private applyViewOffset(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (Math.abs(this.viewShiftPx) > 0.25) {
+      this.camera.setViewOffset(w, h, -this.viewShiftPx, 0, w, h);
+    } else {
+      this.camera.clearViewOffset();
+    }
   }
 
   isLectureMode(): boolean {
@@ -641,6 +669,9 @@ export class SpaceScene {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.starMat.uniforms.uPixelRatio.value = this.renderer.getPixelRatio();
+    this.viewShiftTargetPx = this.computeViewShiftTarget();
+    this.viewShiftPx = this.viewShiftTargetPx;
+    this.applyViewOffset();
   }
 
   update(dt: number, elapsed: number): void {
@@ -674,6 +705,14 @@ export class SpaceScene {
     this.nebulaMat.uniforms.uWarp.value = this.warpIntensity;
 
     this.controls.update(dt);
+
+    // Aula-mode hologram centring: ease the view offset toward its target
+    if (Math.abs(this.viewShiftPx - this.viewShiftTargetPx) > 0.15) {
+      const k = document.body.classList.contains('reduced-motion') ? 1 : Math.min(1, dt * 8.5);
+      this.viewShiftPx += (this.viewShiftTargetPx - this.viewShiftPx) * k;
+      if (Math.abs(this.viewShiftPx - this.viewShiftTargetPx) <= 0.25) this.viewShiftPx = this.viewShiftTargetPx;
+      this.applyViewOffset();
+    }
 
     const fov = this.baseFov + WARP_FOV_BOOST * this.warpIntensity;
     if (Math.abs(this.camera.fov - fov) > 1e-3) {
