@@ -19,7 +19,7 @@ import type { ToolbarAction } from './mol/Picking';
 import { SequenceBar } from './mol/SequenceBar';
 import type { SequenceItem } from './mol/SequenceBar';
 
-import { loadPresentationData, nearPoint, pose } from './chapters/shared';
+import { loadPresentationData } from './chapters/shared';
 import type { SharedRig } from './chapters/shared';
 import { createChapter00, createIntroChapter } from './chapters/ch00_intro_ff';
 import { createChapter01 } from './chapters/ch01_structure';
@@ -29,6 +29,8 @@ import { createChapter04 } from './chapters/ch04_pbc_box';
 import { createChapter05 } from './chapters/ch05_em_pme';
 import { createChapter06 } from './chapters/ch06_equilibration';
 import { createChapter07 } from './chapters/ch07_production';
+import { createChapter08 } from './chapters/ch08_analysis';
+import { createChapterExtra } from './chapters/ch09_extra_mjl';
 
 // ----------------------------------------------------------------------------- data
 const data = loadPresentationData();
@@ -170,51 +172,6 @@ const rig: SharedRig = {
   restore3htbSequence,
 };
 
-// ----------------------------------------------------------------------------- placeholder stations (M7)
-const placeholderChapters: ChapterDef[] = [
-  {
-    id: '08',
-    shortLabel: '08',
-    title: 'Analisi della traiettoria',
-    stationName: 'Osservatorio 5 ns',
-    mood: 'observatory',
-    warpBefore: true,
-    mount: () => rig.setStandard3htb(true),
-    beats: [
-      {
-        id: 'pbc',
-        title: 'Arrivo all\'osservatorio',
-        bodyHtml:
-          '<p>5 ns dopo: ricomponiamo le molecole spezzate dalle condizioni periodiche e centriamo la proteina prima di ogni analisi.</p>',
-        presenterNote: 'Senza -pbc mol -center l\'RMSD mostra salti artificiali.',
-        bombinaCmd:
-          "printf 'Protein\\nSystem\\n' | gmx trjconv -s analysis/pl.tpr -f md.xtc \\\n       -o analysis/traj.xtc -pbc mol -center",
-        camera: pose([30, 20, 60]),
-      },
-    ],
-  },
-  {
-    id: 'extra',
-    shortLabel: 'Extra',
-    title: 'Modellazione molecolare',
-    stationName: 'Cupola di Bio-Modellazione',
-    mood: 'dome',
-    mount: () => rig.setStandard3htb(true),
-    beats: [
-      {
-        id: 'mjl',
-        title: 'Lipasi di Mucor javanicus',
-        bodyHtml:
-          '<p>Caso studio indipendente: dal precursore di 395 aa al dominio maturo di 268 aa, modelli a coperchio chiuso e aperto, ' +
-          'triade catalitica <strong>Ser145–Asp204–His256</strong> e protonazione degli istidini.</p>',
-        presenterNote: 'Montaggio completo MJL in Milestone M7.',
-        bombinaCmd: "grep -v '^>' ../input/mjl_precursor.fasta | tr -d '\\n' | wc -c",
-        camera: pose([-30, 44, 56]),
-      },
-    ],
-  },
-];
-
 // ----------------------------------------------------------------------------- chapters + story engine
 const chapters: ChapterDef[] = [
   createIntroChapter(rig),
@@ -226,7 +183,8 @@ const chapters: ChapterDef[] = [
   createChapter05(rig),
   createChapter06(rig),
   createChapter07(rig),
-  ...placeholderChapters,
+  createChapter08(rig),
+  createChapterExtra(rig),
 ];
 
 const story = new StoryEngine(space, audio, hud, chapters);
