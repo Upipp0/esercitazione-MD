@@ -10,7 +10,6 @@ import * as THREE from 'three';
 import htb3Raw from './data/3htb_crystal.json';
 import jz4Raw from './data/jz4_full.json';
 import { SURFACES } from './data/surfaces_b64';
-import { decodeSurface } from './data/decode';
 import type { Htb3CrystalData, Jz4FullData, SurfacesBundle } from './data/types';
 
 import { SpaceScene } from './engine/SpaceScene';
@@ -18,18 +17,17 @@ import { AudioEngine } from './engine/AudioEngine';
 import { StoryEngine } from './engine/StoryEngine';
 import type { CameraPose, ChapterDef } from './engine/StoryEngine';
 import { HudShell } from './ui/HudShell';
+import { ProteinViewer } from './mol/MolViewer';
+import type { SelectionTarget } from './mol/MolViewer';
+import { MolecularPicker, SpecimenPanel, residueInfo3HTB } from './mol/Picking';
+import type { ToolbarAction } from './mol/Picking';
+import { SequenceBar } from './mol/SequenceBar';
+import type { SequenceItem } from './mol/SequenceBar';
 
 // ----------------------------------------------------------------------------- data
 const htb3 = htb3Raw as unknown as Htb3CrystalData;
 const jz4 = jz4Raw as unknown as Jz4FullData;
 const surfaces = SURFACES as unknown as SurfacesBundle;
-
-const COLORS = {
-  backbone: '#c4c9d4',
-  jz4: '#f47230',
-  mutated: '#257de0',
-  surface: '#7fb2ff',
-} as const;
 
 // ----------------------------------------------------------------------------- engines
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -40,102 +38,8 @@ const audio = new AudioEngine();
 const hud = new HudShell(document.body);
 
 // ----------------------------------------------------------------------------- specimen (3HTB + JZ4)
-function buildSpecimen(): THREE.Group {
-  const molecule = new THREE.Group();
-  molecule.name = 'specimen-3htb';
-
-  // Cα backbone tube
-  const caPoints = htb3.residues.map((r) => new THREE.Vector3(r.ca[0], r.ca[1], r.ca[2]));
-  const caCurve = new THREE.CatmullRomCurve3(caPoints, false, 'centripetal');
-  molecule.add(
-    new THREE.Mesh(
-      new THREE.TubeGeometry(caCurve, caPoints.length * 6, 0.32, 8, false),
-      new THREE.MeshStandardMaterial({ color: COLORS.backbone, roughness: 0.45, metalness: 0.05 }),
-    ),
-  );
-
-  const sphereCloud = (points: THREE.Vector3[], radii: number[], color: string): THREE.InstancedMesh => {
-    const mesh = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(1, 24, 16),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.08 }),
-      points.length,
-    );
-    const m = new THREE.Matrix4();
-    points.forEach((p, i) => {
-      const r = radii[i] ?? 0.5;
-      m.makeScale(r, r, r).setPosition(p);
-      mesh.setMatrixAt(i, m);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    return mesh;
-  };
-
-  // JZ4 (already expressed in the centred 3HTB frame)
-  molecule.add(
-    sphereCloud(
-      jz4.atoms.map((a) => new THREE.Vector3(a.inProt[0], a.inProt[1], a.inProt[2])),
-      jz4.atoms.map((a) => (a.elem === 'H' ? 0.32 : 0.62)),
-      COLORS.jz4,
-    ),
-  );
-
-  // Mutated residues (Ala99, Gln102)
-  const mutatedIds = new Set(htb3.mutations.map((mu) => mu.id));
-  const mutPoints: THREE.Vector3[] = [];
-  const c = htb3.atoms.coords;
-  htb3.atoms.resId.forEach((rid, i) => {
-    if (mutatedIds.has(rid)) mutPoints.push(new THREE.Vector3(c[3 * i], c[3 * i + 1], c[3 * i + 2]));
-  });
-  molecule.add(sphereCloud(mutPoints, mutPoints.map(() => 0.55), COLORS.mutated));
-
-  // Translucent Fresnel Connolly surface
-  try {
-    const surf = decodeSurface(surfaces.htb3);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(surf.positions, 3));
-    geo.setIndex(new THREE.BufferAttribute(surf.indices, 1));
-    geo.computeVertexNormals();
-    const fresnel = new THREE.ShaderMaterial({
-      uniforms: {
-        uColor: { value: new THREE.Color(COLORS.surface) },
-        uPower: { value: 2.2 },
-        uBase: { value: 0.06 },
-      },
-      vertexShader: /* glsl */ `
-        varying vec3 vNormal;
-        varying vec3 vView;
-        void main() {
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          vNormal = normalize(normalMatrix * normal);
-          vView = normalize(-mv.xyz);
-          gl_Position = projectionMatrix * mv;
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform vec3 uColor;
-        uniform float uPower;
-        uniform float uBase;
-        varying vec3 vNormal;
-        varying vec3 vView;
-        void main() {
-          float f = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), uPower);
-          float alpha = clamp(uBase + 0.6 * f, 0.0, 0.75);
-          gl_FragColor = vec4(uColor * (0.55 + 0.9 * f), alpha);
-          #include <colorspace_fragment>
-        }`,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.FrontSide,
-    });
-    const surfaceMesh = new THREE.Mesh(geo, fresnel);
-    surfaceMesh.renderOrder = 1;
-    molecule.add(surfaceMesh);
-  } catch (err) {
-    console.warn('[Bombina-IV] superficie 3HTB non decodificata', err);
-  }
-  return molecule;
-}
-
-space.stageGroup.add(buildSpecimen());
+const viewer = new ProteinViewer(htb3, jz4, surfaces.htb3);
+space.stageGroup.add(viewer.root);
 
 // JZ4 centroid → pocket camera target
 const pocketVec = new THREE.Vector3();
@@ -401,6 +305,91 @@ const chapters: ChapterDef[] = [
 
 // ----------------------------------------------------------------------------- story
 const story = new StoryEngine(space, audio, hud, chapters);
+
+// ----------------------------------------------------------------------------- interactive RCSB viewer
+const residueById = new Map(htb3.residues.map((r) => [r.id, r] as const));
+const mutationById = new Map(htb3.mutations.map((m) => [m.id, m] as const));
+
+const picker = new MolecularPicker(space, audio);
+const seqBar = new SequenceBar(hud.bottomSlot);
+
+const applySelection = (sel: SelectionTarget): void => {
+  viewer.selectResidue(sel);
+  panel.setInfo(residueInfo3HTB(htb3, sel));
+  seqBar.setSelected(sel);
+};
+
+const onToolbar = (action: ToolbarAction): void => {
+  audio.playClick();
+  const s = viewer.getVisibilityState();
+  switch (action) {
+    case 'surface':
+      viewer.setSurfaceVisible(!s.surface);
+      break;
+    case 'cartoon':
+      viewer.setCartoonVisible(!s.cartoon);
+      break;
+    case 'pocket':
+      viewer.setPocketVisible(!s.pocket);
+      break;
+    case 'hbonds':
+      viewer.setInteractionsVisible(!s.hbonds, s.hydro);
+      break;
+    case 'hydro':
+      viewer.setInteractionsVisible(s.hbonds, !s.hydro);
+      break;
+    case 'reset':
+      story.resetCamera();
+      applySelection(null);
+      break;
+  }
+  panel.syncToolbar(viewer.getVisibilityState());
+};
+
+const panel = new SpecimenPanel(hud.rightSlot, {
+  onToolbar,
+  onCenter: () => {
+    audio.playClick();
+    const sel = viewer.getSelected();
+    if (sel !== null) story.flyTo(viewer.getFocusPose(sel));
+  },
+  onClear: () => {
+    audio.playClick();
+    applySelection(null);
+  },
+});
+panel.syncToolbar(viewer.getVisibilityState());
+
+const seqItems: SequenceItem[] = htb3.residues.map((r) => ({
+  id: r.id,
+  code1: r.code1,
+  label: `${r.name} ${r.id}`,
+  ss: r.ss,
+  inPocket: r.inPocket,
+  isHighlighted: r.isMutated || mutationById.has(r.id),
+  badge: mutationById.get(r.id)?.label,
+}));
+seqItems.push({ id: 'JZ4', code1: 'JZ4', label: 'JZ4 · 2-propilfenolo', ss: 'L', inPocket: true, badge: 'ligando' });
+seqBar.setItems(`Sequenza ${htb3.meta.pdb} · ${htb3.residues.length} aa + JZ4`, seqItems);
+seqBar.onSelect((id) => {
+  audio.playAtomSelect(0);
+  applySelection(id);
+  story.flyTo(viewer.getFocusPose(id));
+});
+
+picker.bindProtein(
+  () => viewer.getPickables(),
+  (hit) => viewer.resolveHit(hit),
+  (t) => {
+    if (t === 'JZ4') return 'JZ4 · ligando (2-propilfenolo)';
+    const r = residueById.get(t);
+    if (!r) return `Residuo ${t}`;
+    const mut = mutationById.get(t);
+    return mut ? `${r.name} ${t} · ${mut.label}` : `${r.name} ${t}`;
+  },
+  (sel) => applySelection(sel),
+  (t) => viewer.hoverResidue(t),
+);
 
 const unlockAudio = (): void => {
   audio.unlock();

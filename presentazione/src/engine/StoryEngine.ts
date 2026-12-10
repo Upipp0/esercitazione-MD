@@ -18,6 +18,8 @@ export interface AppContext {
   audio: AudioEngine;
   hud: HudShell;
   setPlayPauseHandler: (fn: (() => void) | null) => void;
+  /** Smooth eased camera flight to `pose` (optional duration override, seconds). */
+  flyTo: (pose: CameraPose, durationSec?: number) => void;
 }
 
 export interface BeatDef {
@@ -89,6 +91,7 @@ export class StoryEngine {
       setPlayPauseHandler: (fn) => {
         this.playPause = fn;
       },
+      flyTo: (pose, durationSec) => this.flyTo(pose, durationSec),
     };
 
     hud.setChapters(chapters.map((c) => ({ id: c.id, shortLabel: c.shortLabel, title: c.title, stationName: c.stationName })));
@@ -325,7 +328,8 @@ export class StoryEngine {
     camera.lookAt(controls.target);
   }
 
-  private flyTo(pose: CameraPose): void {
+  /** Smooth eased camera flight along an outward-arcing Catmull-Rom rail. */
+  flyTo(pose: CameraPose, durationSec?: number): void {
     const { camera, controls } = this.ctx.space;
     const start = camera.position.clone();
     const end = new THREE.Vector3(pose.pos[0], pose.pos[1], pose.pos[2]);
@@ -358,7 +362,8 @@ export class StoryEngine {
       fov0,
       fov1,
       t: 0,
-      duration: Math.min(Math.max(0.9 + dist / 60, 1.0), 2.4),
+      duration:
+        durationSec !== undefined && durationSec > 0 ? durationSec : Math.min(Math.max(0.9 + dist / 60, 1.0), 2.4),
     };
   }
 
