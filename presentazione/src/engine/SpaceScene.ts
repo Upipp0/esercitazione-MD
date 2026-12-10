@@ -44,6 +44,9 @@ const PALETTE = {
 
 const BASE_FOV = 46;
 const WARP_FOV_BOOST = 86 - BASE_FOV;
+const CALM_FOV_BOOST = 10;
+/** Streak tips never come closer than this to the camera (keeps them off the near plane). */
+const WARP_NEAR_CLEAR = 6;
 const MOOD_LERP_SEC = 0.8;
 const DECK_Y = -24;
 const DECK_RADIUS = 28;
@@ -201,6 +204,8 @@ interface WarpState {
   t: number;
   duration: number;
   reverse: boolean;
+  /** Reduced-motion variant: slow drift, short streaks, +10° FOV, no camera shake. */
+  calm: boolean;
   onProgress?: (p: number) => void;
   resolve: () => void;
 }
@@ -410,10 +415,11 @@ export class SpaceScene {
     const tmpColor = new THREE.Color();
     for (let i = 0; i < WARP_STREAKS; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 2.5 + Math.pow(Math.random(), 0.7) * 42;
+      // clear central "hyperspace eye" framing the SALTO IPERSPAZIO banner
+      const r = 5.5 + Math.pow(Math.random(), 0.75) * 44;
       this.warpX[i] = Math.cos(a) * r;
       this.warpY[i] = Math.sin(a) * r;
-      this.warpZ[i] = -Math.random() * WARP_DEPTH;
+      this.warpZ[i] = -30 - Math.random() * WARP_DEPTH;
       this.warpW[i] = 0.05 + Math.random() * 0.12;
       tmpColor.lerpColors(cyan, white, Math.random());
       this.warpMesh.setColorAt(i, tmpColor);
@@ -608,7 +614,11 @@ export class SpaceScene {
     return this.warp !== null;
   }
 
-  triggerWarp(durationSec: number, reverse: boolean, onProgress?: (p: number) => void): Promise<void> {
+  /**
+   * Lightspeed jump between chapters. `calm` (reduced motion) keeps a gentle space-travel drift:
+   * slow short streaks, +10° FOV surge and no camera shake — the jump is never skipped.
+   */
+  triggerWarp(durationSec: number, reverse: boolean, onProgress?: (p: number) => void, calm = false): Promise<void> {
     if (this.warp) {
       const prev = this.warp;
       this.warp = null;
@@ -616,11 +626,21 @@ export class SpaceScene {
     }
     if (durationSec <= 0) {
       onProgress?.(1);
+      this.resetWarpVisuals();
       return Promise.resolve();
     }
     return new Promise<void>((resolve) => {
-      this.warp = { t: 0, duration: durationSec, reverse, onProgress, resolve };
+      this.warp = { t: 0, duration: durationSec, reverse, calm, onProgress, resolve };
     });
+  }
+
+  /** Back to the normal view: no streaks, no nebula boost, base FOV (repeat / reverse jumps start clean). */
+  private resetWarpVisuals(): void {
+    this.warpIntensity = 0;
+    this.warpMesh.visible = false;
+    this.nebulaMat.uniforms.uWarp.value = 0;
+    this.camera.fov = this.baseFov;
+    this.camera.updateProjectionMatrix();
   }
 
   setLectureMode(on: boolean): void {
@@ -701,7 +721,9 @@ export class SpaceScene {
         this.warp = null;
       }
     }
-    this.updateStreaks(dt, finished ? finished.reverse : this.warp?.reverse ?? false);
+    const active = finished ?? this.warp;
+    const calm = active?.calm ?? false;
+    this.updateStreaks(dt, active?.reverse ?? false, calm);
     this.nebulaMat.uniforms.uWarp.value = this.warpIntensity;
 
     this.controls.update(dt);
@@ -714,12 +736,12 @@ export class SpaceScene {
       this.applyViewOffset();
     }
 
-    const fov = this.baseFov + WARP_FOV_BOOST * this.warpIntensity;
+    const fov = this.baseFov + (calm ? CALM_FOV_BOOST : WARP_FOV_BOOST) * this.warpIntensity;
     if (Math.abs(this.camera.fov - fov) > 1e-3) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
-    if (this.warpIntensity > 0.01) {
+    if (!calm && this.warpIntensity > 0.01) {
       const k = this.warpIntensity * 0.0045;
       this.camera.rotateX((Math.random() - 0.5) * k);
       this.camera.rotateY((Math.random() - 0.5) * k);
@@ -727,7 +749,10 @@ export class SpaceScene {
     }
 
     this.renderer.render(this.scene, this.camera);
-    if (finished) finished.resolve();
+    if (finished) {
+      this.resetWarpVisuals();
+      finished.resolve();
+    }
   }
 
   private applyAccent(): void {
@@ -737,18 +762,22 @@ export class SpaceScene {
     for (const r of this.rings) r.material.color.copy(r.base).lerp(this.accent, r.accentWeight);
   }
 
-  private updateStreaks(dt: number, reverse: boolean): void {
+  private updateStreaks(dt: number, reverse: boolean, calm: boolean): void {
     const I = this.warpIntensity;
     this.warpMesh.visible = I > 0.002;
     if (!this.warpMesh.visible) return;
-    this.warpMat.opacity = Math.pow(I, 0.7) * 0.9;
+    this.warpMat.opacity = Math.pow(I, 0.7) * (calm ? 0.65 : 0.9);
     const dir = reverse ? -1 : 1;
-    const speed = (8 + 520 * I) * dir;
-    const len = 0.4 + 74.6 * Math.pow(I, 1.4);
+    const speed = (calm ? 85 * I : 12 + 540 * I) * dir;
+    const len = calm ? 0.8 + 18 * I : 0.6 + 68 * Math.pow(I, 1.35);
+    // Near-plane clamp: a streak is a unit box scaled to `len` along z, centred at z; keeping
+    // z + len/2 ≤ −WARP_NEAR_CLEAR means no streak ever pokes through the camera into giant corner bars.
+    const zMax = -len * 0.5 - WARP_NEAR_CLEAR;
+    const zMin = zMax - WARP_DEPTH;
     for (let i = 0; i < WARP_STREAKS; i++) {
       let z = this.warpZ[i] + speed * dt;
-      if (z > -1) z -= WARP_DEPTH;
-      else if (z < -1 - WARP_DEPTH) z += WARP_DEPTH;
+      while (z > zMax) z -= WARP_DEPTH;
+      while (z < zMin) z += WARP_DEPTH;
       this.warpZ[i] = z;
       const w = this.warpW[i] * (0.6 + 0.8 * I);
       this.tmpPos.set(this.warpX[i], this.warpY[i], z);

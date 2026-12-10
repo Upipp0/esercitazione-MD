@@ -62,8 +62,8 @@ interface Flight {
 
 const DEFAULT_FOV = 46;
 const WARP_SEC = 2.5;
-/** Calm warp replacement used when reduced motion is active. */
-const CALM_WARP_SEC = 0.45;
+/** Gentle space-travel warp used when reduced motion is active (never skipped). */
+const CALM_WARP_SEC = 1.2;
 
 const easeInOutCubic = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -231,30 +231,41 @@ export class StoryEngine {
       if (warp) {
         const reverse = chIdx < from;
         const pose = dest.beats[bi].camera;
+        const calm = this.reducedMotion;
         this.busy = true;
         hud.setNavBusy(true);
         this.flight = null;
-        if (this.reducedMotion) {
-          // calm 0.45 s banner flash: no lightspeed streaks, no camera shake
-          hud.showWarp(reverse);
-          await space.triggerWarp(0, reverse, (p) => hud.setWarpProgress(p, reverse));
-          this.snapTo(pose);
-          space.setStationMood(dest.mood);
-          await new Promise<void>((resolve) => window.setTimeout(resolve, CALM_WARP_SEC * 1000));
-        } else {
-          audio.playWarp(reverse);
-          hud.showWarp(reverse);
-          let snapped = false;
-          await space.triggerWarp(WARP_SEC, reverse, (p) => {
+        audio.unlock();
+        // clean cinematic viewport: no side HUD, no static protein / deck mid-jump
+        const prevDeckVis = space.deckGroup.visible;
+        space.stageGroup.visible = false;
+        space.deckGroup.visible = false;
+        space.controls.enabled = false;
+        hud.setWarping(true);
+        hud.showWarp(reverse);
+        if (!calm) audio.playWarp(reverse);
+        let snapped = false;
+        await space.triggerWarp(
+          calm ? CALM_WARP_SEC : WARP_SEC,
+          reverse,
+          (p) => {
             hud.setWarpProgress(p, reverse);
             if (!snapped && p >= 0.5) {
               snapped = true;
               this.snapTo(pose);
               space.setStationMood(dest.mood);
+              space.controls.update();
             }
-          });
-        }
+          },
+          calm,
+        );
+        if (!snapped) this.snapTo(pose);
         hud.hideWarp();
+        hud.setWarping(false);
+        space.stageGroup.visible = true;
+        space.deckGroup.visible = dest.id !== '04' ? true : prevDeckVis;
+        space.controls.enabled = true;
+        space.controls.update();
         this.busy = false;
         hud.setNavBusy(false);
       }

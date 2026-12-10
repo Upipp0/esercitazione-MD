@@ -139,7 +139,7 @@ export class HudShell {
 
     const right = el('div', 'mission-controls');
     this.lectureBtn = button('hud-btn', 'Aula (L)', 'Modalità aula ad alto contrasto');
-    this.motionBtn = button('hud-btn hud-btn-compact', 'Moto', 'Riduci animazioni e voli camera (G)');
+    this.motionBtn = button('hud-btn hud-btn-compact', 'Statico', 'Riduci animazioni e voli camera (G)');
     this.motionBtn.setAttribute('aria-pressed', 'false');
     this.presenterBtn = button('hud-btn', 'Aiuto (P)', 'Note di aiuto e suggerimenti (P)');
     this.commandBtn = button('hud-btn', 'Comandi (C)', 'Comando Bombina');
@@ -321,6 +321,11 @@ export class HudShell {
 
   setNavBusy(busy: boolean): void {
     this.root.classList.toggle('nav-busy', busy);
+  }
+
+  /** Lightspeed jump in progress: fade out the story card, docks and drawers (banner stays). */
+  setWarping(on: boolean): void {
+    this.root.classList.toggle('warping', on);
   }
 
   clearSlots(): void {

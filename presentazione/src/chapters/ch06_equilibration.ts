@@ -502,7 +502,7 @@ export function createChapter06(rig: SharedRig): ChapterDef {
   const updateNpt = (elapsed: number): void => {
     if (!boxGroup || !springMesh || !anchorMesh || !springMat || !anchorMat) return;
     // c-rescale breathing: box oscillates by ~6 % around its reference size
-    boxScale = 1 - 0.03 * (1 - Math.cos((elapsed * Math.PI * 2) / 6.5)) - 0.004 * Math.sin(elapsed * 3.1);
+    boxScale = 1 - 0.045 * (1 - Math.cos((elapsed * Math.PI * 2) / 6.5)) - 0.004 * Math.sin(elapsed * 3.1);
     boxGroup.scale.setScalar(boxScale);
     // protein COM follows the scaling about the box origin (corner)
     vDisp.copy(caCenter).sub(boxCorner).multiplyScalar(boxScale - 1);
@@ -700,7 +700,7 @@ export function createChapter06(rig: SharedRig): ChapterDef {
           sigmaMetric = createMetricCounter(strip, 'σ_T', 'K', '#3ddc97');
           const d = buildDistCurves();
           distPlot = createDistributionPlot(ctx.hud.mathSlot, {
-            title: 'Distribuzione della temperatura istantanea',
+            title: 'Distribuzione di T istantanea',
             xLabel: 'T (K)',
             yLabel: 'P(T)',
             curves: d.curves,
@@ -786,8 +786,14 @@ export function createChapter06(rig: SharedRig): ChapterDef {
         title: 'Barostato NPT a 1 bar, densità e refcoord-scaling = com',
         subtitle: 'c-rescale · tau-p = 1,0 ps · compressibility = 4,5·10⁻⁵ bar⁻¹',
         bodyHtml:
-          '<p>In <strong>NPT</strong>, <em>c-rescale</em> porta la pressione a <strong>1 bar</strong> (fluttuazioni istantanee ±155 bar) ' +
-          'e stabilizza la <strong>densità</strong> a <strong>1019,3 kg/m³</strong>. Con POSRES è obbligatorio <code>refcoord-scaling = com</code>:</p>',
+          '<p>In <strong>NPT</strong>, il barostato <em>c-rescale</em> ridimensiona di continuo la scatola per portare la pressione a ' +
+          '<strong>1 bar</strong> (fluttuazioni istantanee ±155 bar) e la densità a <strong>1019,3 kg/m³</strong>.</p>' +
+          '<p><strong>Perché serve <code>refcoord-scaling = com</code>?</strong> Con i vincoli <code>POSRES</code>, ogni atomo pesante ' +
+          'è legato da una molla a una coordinata di riferimento (<code>-r nvt.gro</code>). Quando il barostato comprime o espande la ' +
+          'scatola, sposta anche la proteina: se le ancore restassero ferme nello spazio (<code>no</code>, default), le molle si ' +
+          'allungherebbero artificialmente generando <strong>tensioni spurie</strong>. L\'opzione <code>com</code> trasla rigidamente le ' +
+          'ancore insieme al <strong>centro di massa (COM)</strong> della proteina, evitando forze fittizie senza deformarne la ' +
+          'struttura interna.</p>',
         presenterNote:
           'Mostrare prima com (molle corte, verdi), poi omettere l\'opzione: la scatola respira, la proteina si sposta con ' +
           'il riscalamento ma le ancore restano ferme → molle rosse e tese. Spigolo arancione = origine del riscalamento.',
@@ -832,11 +838,16 @@ export function createChapter06(rig: SharedRig): ChapterDef {
           cap.innerHTML = 'Density: <strong>1019,3 ± 3,6 kg/m³</strong> · Pressure: media compatibile con 1 bar, RMSD 155 bar.';
           card.body.append(cap);
 
-          const info = createCallout(
-            ctx.hud.controlsSlot,
-            '<strong>refcoord-scaling = com:</strong> le ancore seguono il centro di massa riscalato — molle corte e rilassate.',
-            'ok',
-          );
+          const COM_HTML =
+            '<strong>✓ <code>refcoord-scaling = com</code> (corretto):</strong> mentre la scatola respira, il barostato riscala il ' +
+            '<strong>centro di massa (COM)</strong> della proteina e trascina in blocco le ancore POSRES (ottàedri verdi). Le molle ' +
+            'restano corte e rilassate e la geometria interna della proteina non viene stirata.';
+          const OMIT_HTML =
+            '<strong>⚠ <code>refcoord-scaling = no</code> (omesso — trappola!):</strong> la scatola si ridimensiona attorno allo ' +
+            'spigolo arancione trascinando con sé la proteina, ma le ancore POSRES restano bloccate alle coordinate fisse di ' +
+            '<code>-r nvt.gro</code>. Le molle si tendono diventando <strong>rosse</strong> e introducono forze artificiali su ' +
+            'pressione e struttura!';
+          const info = createCallout(ctx.hud.controlsSlot, COM_HTML, 'ok');
           const row = createBtnRow(ctx.hud.controlsSlot);
           const comBtn = createToggleBtn(
             row,
@@ -847,8 +858,7 @@ export function createChapter06(rig: SharedRig): ChapterDef {
               comBtn.setActive(true);
               omitBtn.setActive(false);
               info.className = 'ctrl-callout tone-ok';
-              info.innerHTML =
-                '<strong>refcoord-scaling = com:</strong> le ancore seguono il centro di massa riscalato — molle corte e rilassate.';
+              info.innerHTML = COM_HTML;
               ctx.audio.playChordSuccess();
             },
             'accent',
@@ -862,9 +872,7 @@ export function createChapter06(rig: SharedRig): ChapterDef {
               comBtn.setActive(false);
               omitBtn.setActive(true);
               info.className = 'ctrl-callout tone-warn';
-              info.innerHTML =
-                '<strong>Tensioni artificiali sulle molle POSRES quando il barostato ridimensiona la scatola!</strong> ' +
-                'Le coordinate di riferimento restano ferme mentre il soluto viene riscalato con la cella.';
+              info.innerHTML = OMIT_HTML;
               ctx.audio.playWarning();
             },
             'danger',

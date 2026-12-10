@@ -2786,3 +2786,96 @@ body.lecture-mode .atom-tag-meta {
 .pme-cost-table td .katex {
   font-size: 1em;
 }
+
+/* ================================================================ M12 · warp: clean cinematic viewport */
+.hud-root .story-card,
+.hud-root .dock-right,
+.hud-root .dock-bottom {
+  transition: opacity 0.25s ease-out;
+}
+
+.hud-root.warping .story-card,
+.hud-root.warping .dock-right,
+.hud-root.warping .dock-bottom,
+.hud-root.warping .drawer {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.25s ease-out;
+}
+
+/* ================================================================ M12 · Ch 07 LINCS / HMR live state */
+.lab-status-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0.5em 0.7em;
+  border-radius: 10px;
+  background: rgba(6, 12, 26, 0.55);
+  border: 1px solid rgba(145, 185, 255, 0.18);
+  font-size: 0.76em;
+  color: #b7c6e4;
+}
+
+.lab-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.lab-status-key {
+  flex-basis: 100%;
+  font-weight: 700;
+  color: #dbe7ff;
+}
+
+.lab-vs {
+  font-size: 0.9em;
+  color: #7d8aa8;
+}
+
+.lab-chip {
+  padding: 0.1em 0.5em;
+  border-radius: 999px;
+  border: 1px solid rgba(160, 190, 255, 0.2);
+  background: rgba(14, 26, 52, 0.5);
+  color: #8e9cba;
+  white-space: nowrap;
+  transition: background 0.16s, border-color 0.16s, color 0.16s, box-shadow 0.16s;
+}
+
+.lab-chip.on.chip-rod {
+  color: #eafff6;
+  background: rgba(61, 220, 151, 0.26);
+  border-color: rgba(61, 220, 151, 0.85);
+  box-shadow: 0 0 10px rgba(61, 220, 151, 0.3);
+}
+
+.lab-chip.on.chip-spring,
+.lab-chip.on.chip-hmr {
+  color: #e9fbff;
+  background: rgba(95, 227, 255, 0.2);
+  border-color: rgba(95, 227, 255, 0.85);
+  box-shadow: 0 0 10px rgba(95, 227, 255, 0.28);
+}
+
+.lab-chip.on.chip-std {
+  color: #eef4ff;
+  background: rgba(127, 178, 255, 0.16);
+  border-color: rgba(127, 178, 255, 0.6);
+}
+
+/* HMR switched on but ineffective without LINCS: amber, not green */
+.ctrl-btn.ctrl-accent.state-warn[aria-pressed='true'],
+body.lecture-mode .ctrl-btn.ctrl-accent.state-warn[aria-pressed='true'] {
+  color: #fff6e0;
+  background: rgba(242, 166, 0, 0.2);
+  border-color: rgba(242, 193, 78, 0.8);
+  box-shadow: 0 0 10px rgba(242, 166, 0, 0.25);
+}
+
+body.lecture-mode .lab-status-strip {
+  background: rgba(3, 7, 18, 0.9);
+  border-color: rgba(190, 215, 255, 0.45);
+  color: #dbe3f5;
+}

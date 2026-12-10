@@ -114,6 +114,12 @@ export function createChapter07(rig: SharedRig): ChapterDef {
   let animPhase = 0;
   let oscClock = 0;
   let blowAmp = 0.15;
+  let bondPaused = false;
+  let frozenJitter = 0;
+  let frozenNoise = 0;
+  let lincsBtnEl: HTMLButtonElement | null = null;
+  let hmrBtnEl: HTMLButtonElement | null = null;
+  let statusStrip: HTMLDivElement | null = null;
   let haloScale = 1;
   let heavyScale = 1;
   let labCallout: HTMLDivElement | null = null;
@@ -160,6 +166,10 @@ export function createChapter07(rig: SharedRig): ChapterDef {
   const clearBeat = (ctx: AppContext): void => {
     if (overlay) disposeDeep(overlay);
     overlay = null;
+    bondPaused = false;
+    lincsBtnEl = null;
+    hmrBtnEl = null;
+    statusStrip = null;
     breathing = false;
     showcase = false;
     leapPlot?.dispose();
@@ -284,8 +294,11 @@ export function createChapter07(rig: SharedRig): ChapterDef {
     const dtMax = dtMaxNow();
     const ratio = dtFs / dtMax;
     const unstable = ratio >= 1;
-    animPhase = (animPhase + dt * 0.55) % 1;
-    oscClock += dt;
+    // Space pauses the motion; toggles / Δt still update the 3D lab and the plot immediately
+    if (!bondPaused) {
+      animPhase = (animPhase + dt * 0.55) % 1;
+      oscClock += dt;
+    }
     leapPlot?.setState(ratio, animPhase);
 
     // HMR mass transfer visual (only effective with h-bonds)
@@ -305,12 +318,15 @@ export function createChapter07(rig: SharedRig): ChapterDef {
         angle = 0.26 * Math.sin((oscClock * Math.PI * 2) / period);
       }
     } else {
-      const growth = 1.1 + 2.2 * (ratio - 1);
-      blowAmp *= Math.exp(dt * growth);
-      if (blowAmp > 3.4) blowAmp = 0.15;
-      const jitter = (labRng() - 0.5) * blowAmp * 0.5;
-      len = Math.max(2.2, BOND_L0 + blowAmp * Math.sin(oscClock * 11.3) + jitter);
-      angle = (hbonds ? 0.26 : 0.1) * (1 + blowAmp) * Math.sin(oscClock * 7.1) + (labRng() - 0.5) * 0.08 * blowAmp;
+      if (!bondPaused) {
+        const growth = 1.1 + 2.2 * (ratio - 1);
+        blowAmp *= Math.exp(dt * growth);
+        if (blowAmp > 3.4) blowAmp = 0.15;
+        frozenJitter = (labRng() - 0.5) * blowAmp * 0.5;
+        frozenNoise = (labRng() - 0.5) * 0.08 * blowAmp;
+      }
+      len = Math.max(2.2, BOND_L0 + blowAmp * Math.sin(oscClock * 11.3) + frozenJitter);
+      angle = (hbonds ? 0.26 : 0.1) * (1 + blowAmp) * Math.sin(oscClock * 7.1) + frozenNoise;
     }
 
     vBond.set(Math.cos(angle), Math.sin(angle), 0);
@@ -331,7 +347,7 @@ export function createChapter07(rig: SharedRig): ChapterDef {
     rodMesh.visible = hbonds;
 
     if (unstable) {
-      const flash = 0.5 + 0.5 * Math.sin(elapsed * 18);
+      const flash = 0.5 + 0.5 * Math.sin((bondPaused ? oscClock : elapsed) * 18);
       hMat.emissive.setHex(CRIMSON);
       hMat.emissiveIntensity = 0.5 + 0.9 * flash;
       coilMat.color.setHex(CRIMSON);
@@ -355,7 +371,33 @@ export function createChapter07(rig: SharedRig): ChapterDef {
     haloMat.opacity = hmrOn ? 0.3 : 0.18;
   };
 
+  /** Explicit ON / OFF LED badges on the LINCS & HMR toggles + highlighted 3D-legend chips. */
+  const syncSwitchVisuals = (): void => {
+    if (lincsBtnEl) {
+      lincsBtnEl.innerHTML = hbonds
+        ? '<span class="state-dot on"></span> LINCS (h-bonds): <strong>ATTIVO</strong>'
+        : '<span class="state-dot off"></span> LINCS (h-bonds): <strong>OFF</strong>';
+    }
+    if (hmrBtnEl) {
+      hmrBtnEl.classList.toggle('state-warn', hmr && !hbonds);
+      hmrBtnEl.innerHTML = !hmr
+        ? '<span class="state-dot off"></span> HMR (massa H ×3): <strong>OFF</strong>'
+        : hbonds
+          ? '<span class="state-dot on"></span> HMR (massa H ×3): <strong>ATTIVO</strong>'
+          : '<span class="state-dot warn"></span> HMR (massa H ×3): <strong>INATTIVO (serve LINCS)</strong>';
+    }
+    if (statusStrip) {
+      const hmrOn = hmr && hbonds;
+      statusStrip.querySelectorAll<HTMLElement>('[data-state]').forEach((chip) => {
+        const st = chip.dataset.state;
+        const on = st === 'rod' ? hbonds : st === 'spring' ? !hbonds : st === 'hmr' ? hmrOn : !hmrOn;
+        chip.classList.toggle('on', on);
+      });
+    }
+  };
+
   const syncLabUi = (ctx: AppContext): void => {
+    syncSwitchVisuals();
     const dtMax = dtMaxNow();
     const ratio = dtFs / dtMax;
     const unstable = ratio >= 1;
@@ -794,6 +836,7 @@ export function createChapter07(rig: SharedRig): ChapterDef {
           haloScale = 1;
           heavyScale = 1;
           oscClock = 0;
+          bondPaused = false;
 
           overlay = new THREE.Group();
           overlay.name = 'ch07-leapfrog';
@@ -817,6 +860,18 @@ export function createChapter07(rig: SharedRig): ChapterDef {
           rightCard = card.card;
           leapPlot = createLeapFrogPlot(card.body, { height: 260 });
 
+          // compact legend: the 3D counterpart of both switches (active state highlighted)
+          statusStrip = document.createElement('div');
+          statusStrip.className = 'lab-status-strip';
+          statusStrip.innerHTML =
+            '<div class="lab-status-row"><span class="lab-status-key">Legame X–H:</span>' +
+            '<span class="lab-chip chip-rod" data-state="rod">Asta rigida verde (LINCS)</span><span class="lab-vs">vs</span>' +
+            '<span class="lab-chip chip-spring" data-state="spring">Molla ciano elastica (libero)</span></div>' +
+            '<div class="lab-status-row"><span class="lab-status-key">Massa H:</span>' +
+            '<span class="lab-chip chip-hmr" data-state="hmr">3× · alone ciano espanso (HMR)</span><span class="lab-vs">vs</span>' +
+            '<span class="lab-chip chip-std" data-state="std">1× · standard</span></div>';
+          ctx.hud.controlsSlot.append(statusStrip);
+
           createSlider(
             ctx.hud.controlsSlot,
             'Passo temporale Δt',
@@ -831,7 +886,7 @@ export function createChapter07(rig: SharedRig): ChapterDef {
             },
           );
           const row = createBtnRow(ctx.hud.controlsSlot);
-          createToggleBtn(
+          lincsBtnEl = createToggleBtn(
             row,
             'constraints = h-bonds (LINCS)',
             true,
@@ -841,8 +896,9 @@ export function createChapter07(rig: SharedRig): ChapterDef {
               syncLabUi(ctx);
             },
             'accent',
-          );
-          createToggleBtn(
+          ).btn;
+          lincsBtnEl.title = 'constraints = h-bonds (LINCS)';
+          hmrBtnEl = createToggleBtn(
             row,
             'HMR (mass-repartition-factor = 3)',
             false,
@@ -852,7 +908,21 @@ export function createChapter07(rig: SharedRig): ChapterDef {
               syncLabUi(ctx);
             },
             'accent',
-          );
+          ).btn;
+          hmrBtnEl.title = 'HMR (mass-repartition-factor = 3)';
+
+          const pauseRow = createBtnRow(ctx.hud.controlsSlot);
+          const pauseBtn = createActionBtn(pauseRow, '❚❚ Pausa moto (Spazio)', () => toggleBondPause());
+          pauseBtn.setAttribute('aria-pressed', 'false');
+          const toggleBondPause = (): void => {
+            bondPaused = !bondPaused;
+            pauseBtn.textContent = bondPaused ? '▶ Riprendi moto (Spazio)' : '❚❚ Pausa moto (Spazio)';
+            pauseBtn.setAttribute('aria-pressed', String(bondPaused));
+            pauseBtn.classList.toggle('active', bondPaused);
+            ctx.audio.playClick();
+          };
+          ctx.setPlayPauseHandler(toggleBondPause);
+
           labCallout = createCallout(ctx.hud.controlsSlot, '', 'ok');
           syncLabUi(ctx);
         },

@@ -812,13 +812,34 @@ export function createDistributionPlot(container: HTMLElement, config: DistPlotC
     }
     if (vLine) {
       const X = sx(f, vLine.x), col = vLine.color ?? C.orange;
-      g.strokeStyle = col; g.lineWidth = 1.2; g.setLineDash([4, 3]);
+      g.strokeStyle = col; g.lineWidth = 1.4; g.setLineDash([4, 3]);
       g.beginPath(); g.moveTo(X, f.t); g.lineTo(X, f.b); g.stroke(); g.setLineDash([]);
-      g.font = plotFontB(); g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'top';
-      g.fillText(vLine.label, X + 5, f.t + 3);
     }
     g.restore();
-    drawLegend(g, curves, f.r - 4, Math.max(f.t + 10, 40));
+    const legTop = Math.max(f.t + 10, 40), lh = lineH();
+    drawLegend(g, curves, f.r - 4, legTop);
+    if (vLine) {
+      // Collision-free label on a dark backing pill: prefer the top-left of the line, never over the legend
+      const X = sx(f, vLine.x), col = vLine.color ?? C.orange;
+      g.save();
+      g.font = plotFont();
+      const legW = Math.max(0, ...curves.map((c) => g.measureText(c.name).width)) + 22;
+      const leg = { l: f.r - 4 - legW - 4, r: f.r, t: legTop - lh / 2 - 2, b: legTop + (curves.length - 1) * lh + lh / 2 + 2 };
+      g.font = plotFontB();
+      const tw = g.measureText(vLine.label).width, padX = 5, bw = tw + padX * 2, bh = lh + 2;
+      const below = leg.b + 4;
+      const candidates: [number, number][] = [
+        [X - 6 - bw, f.t + 4], [X + 6, f.t + 4], [X - 6 - bw, below], [X + 6, below],
+      ];
+      const fits = ([bx, by]: [number, number]): boolean =>
+        bx >= f.l + 2 && bx + bw <= f.r - 2 && !(bx < leg.r && bx + bw > leg.l && by < leg.b && by + bh > leg.t);
+      const [bx, by] = candidates.find(fits) ?? candidates[2];
+      g.fillStyle = 'rgba(5, 9, 22, 0.82)';
+      g.beginPath(); g.roundRect(bx, by, bw, bh, 4); g.fill();
+      g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillText(vLine.label, bx + padX, by + bh / 2 + 0.5);
+      g.restore();
+    }
   };
 
   const s = createSurface(container, config, 220, paint);

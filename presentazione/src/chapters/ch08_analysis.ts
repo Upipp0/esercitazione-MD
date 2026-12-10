@@ -1133,10 +1133,16 @@ export function createChapter08(rig: SharedRig): ChapterDef {
           buildTrajBar(ctx.hud.mathSlot);
 
           const row = createBtnRow(ctx.hud.controlsSlot);
-          const setMode = (fit: boolean): void => {
-            jz4Fit = fit;
+          /** Selected alignment glows with a lit LED (● emerald / ● violet); the other keeps the calm window glass (○). */
+          const syncModeButtons = (fit: boolean): void => {
             bbBtn.setActive(!fit);
             jzBtn.setActive(fit);
+            bbBtn.btn.innerHTML = `<span class="state-dot ${!fit ? 'on' : 'off'}"></span> Allinea su Backbone → misura JZ4 (posa)`;
+            jzBtn.btn.innerHTML = `<span class="state-dot ${fit ? 'violet' : 'off'}"></span> Allinea su JZ4 → misura JZ4 (deformazione interna)`;
+          };
+          const setMode = (fit: boolean): void => {
+            jz4Fit = fit;
+            syncModeButtons(fit);
             tintGhost(fit);
             rmsdPlot?.setSeries(rmsdSeries());
             syncModeCallout();
@@ -1145,7 +1151,8 @@ export function createChapter08(rig: SharedRig): ChapterDef {
             else ctx.flyTo(pose(nearPoint(pocketT, 22, 14, 34), pocketT, 42));
           };
           const bbBtn = createToggleBtn(row, 'Allinea su Backbone → misura JZ4 (posa)', true, () => setMode(false), 'accent');
-          const jzBtn = createToggleBtn(row, 'Allinea su JZ4 → misura JZ4 (deformazione interna)', false, () => setMode(true), 'accent');
+          const jzBtn = createToggleBtn(row, 'Allinea su JZ4 → misura JZ4 (deformazione interna)', false, () => setMode(true), 'violet');
+          syncModeButtons(false);
           modeCallout = createCallout(ctx.hud.controlsSlot, '', 'ok');
           syncModeCallout();
 
@@ -1173,10 +1180,13 @@ export function createChapter08(rig: SharedRig): ChapterDef {
       // ======================================================================= Beat 3
       {
         id: 'rmsf',
-        title: 'RMSF 3D Putty e confronto con il fattore B',
-        subtitle: 'Spessore e colore del nastro = fluttuazione per residuo',
+        title: 'RMSF e visualizzazione 3D «Putty»',
+        subtitle: 'Fluttuazione per residuo resa con spessore e colore del nastro 3D (confronto con il fattore B)',
         bodyHtml:
-          '<p>L\'RMSF dà un valore per <em>residuo</em>: qui diventa spessore e colore del nastro (blu rigido → arancio mobile). ' +
+          '<p>Mentre l\'RMSD dà un valore per ogni fotogramma, l\'<strong>RMSF</strong> (<em>Root-Mean-Square Fluctuation</em>) ' +
+          'assegna un valore a ciascun <strong>residuo</strong>, misurandone la mobilità attorno alla posizione media.</p>' +
+          '<p>Nel modello 3D usiamo la rappresentazione grafica <strong>«Putty»</strong> (<em>tubo a spessore variabile</em>): ' +
+          'il raggio e il colore del nastro codificano l\'RMSF locale (sottile e blu = rigido, spesso e arancione = mobile). ' +
           'La tasca (punti verdi) è tra le regioni più rigide: <strong>0,073 nm</strong> contro <strong>0,091 nm</strong>.</p>',
         presenterNote:
           'Cliccare i picchi nel grafico o i pulsanti: la camera vola sul residuo e lo evidenzia anche nella sequenza. ' +
@@ -1191,11 +1201,15 @@ export function createChapter08(rig: SharedRig): ChapterDef {
           if (pocketSticks) pocketSticks.group.visible = false;
           dirty = true;
 
-          mountFormula(ctx.hud.mathSlot, 'B = \\frac{8\\pi^2}{3}\\langle u^2\\rangle', {
-            reveal: true,
-            accent: '#f2c14e',
-            caption: 'RMSF ≈ √⟨u²⟩: l\'equivalente simulativo del fattore B.',
-          });
+          mountFormula(
+            ctx.hud.mathSlot,
+            '\\begin{aligned} \\text{RMSF}_i &= \\sqrt{\\frac{1}{T}\\sum_{t=1}^{T} \\|\\mathbf{r}_i(t) - \\langle\\mathbf{r}_i\\rangle\\|^2} \\\\[4pt] B_i &= \\frac{8\\pi^2}{3}\\,\\text{RMSF}_i^{\\,2} \\end{aligned}',
+            {
+              reveal: true,
+              accent: '#f2c14e',
+              caption: 'Fluttuazione quadratica media rispetto alla posizione media ⟨rᵢ⟩ e legame diretto con il fattore B cristallografico.',
+            },
+          );
           const strip = document.createElement('div');
           strip.className = 'metric-strip';
           ctx.hud.mathSlot.append(strip);
@@ -1222,8 +1236,9 @@ export function createChapter08(rig: SharedRig): ChapterDef {
           }
           createCallout(
             ctx.hud.controlsSlot,
-            '<strong>Legenda putty:</strong> <span style="color:#5fa8ff">blu</span> 0,04 nm → <span style="color:#e2e8f0">bianco</span> → ' +
-              '<span style="color:#f47230">arancio</span> 0,21 nm. Picchi = estremità e anse esposte al solvente.',
+            '<strong>Visualizzazione 3D «Putty»:</strong> <span style="color:#5fa8ff">blu sottile</span> (0,04 nm, rigido) → ' +
+              '<span style="color:#e2e8f0">bianco</span> → <span style="color:#f47230">arancio spesso</span> (0,21 nm, mobile). ' +
+              'I picchi corrispondono alle estremità e alle anse esposte al solvente.',
             'info',
           );
 
